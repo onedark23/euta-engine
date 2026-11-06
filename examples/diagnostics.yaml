@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../packages/core/schema/euta-script.schema.json
+# 콘솔 오류·네트워크 실패·느린 요청 진단 (픽스처 사이트에 의도적으로 심어 둔 문제를 검출)
+version: 1
+name: Console and network diagnostics
+target:
+  baseUrl: ${env.BASE_URL}
+steps:
+  - goto: /console-error
+  - expect: { console: { errors: 2 } }        # console.error + uncaught exception
+  - goto: /network
+  - wait: { for: { visible: { text: "/api/slow?ms=3000 200" } } }
+  - expect:
+      network: { failed: 1, slowerThan: 2s, maxCount: 1 }   # /api/fail 500, /api/slow 3s (넉넉한 간격 — 부하 시 오판 방지)
+  - measure: [timing, web-vitals]
+  - expect: { metric: { name: TTFB, max: 2s } }

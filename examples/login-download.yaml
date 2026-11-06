@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=../packages/core/schema/euta-script.schema.json
+# 픽스처 사이트: `pnpm fixture` 실행 후 BASE_URL=http://127.0.0.1:4173
+# secrets: USER_EMAIL / USER_PASSWORD — 환경변수 또는 --secrets <레포 밖 파일>
+version: 1
+name: Login and export reports
+description: 로그인 → 대시보드 → CSV·PDF 내보내기 검증
+target:
+  baseUrl: ${env.BASE_URL}
+vars:
+  reportName: Monthly Report 2026
+defaults:
+  timeout: 10s
+  settle: network-idle
+steps:
+  - goto: /login
+  - fill: { target: { label: 이메일 }, value: "${secrets.USER_EMAIL}" }
+  - fill: { target: { label: 비밀번호 }, value: "${secrets.USER_PASSWORD}" }
+  - click: { target: { role: button, name: 로그인 } }
+    name: 로그인 버튼
+  - expect: { url: /dashboard, title: 대시보드 }
+  - expect: { text: { target: { testId: total }, equals: "1,200" } }
+  - expect: { count: { target: { role: row }, min: 3 } }
+  - measure: [web-vitals, timing, screenshot]
+  - expect: { metric: { name: LCP, max: 2.5s }, responseTime: { max: 5s } }
+  - expectDownload:
+      trigger: { click: { target: { text: CSV 내보내기 } } }
+      name: "*.csv"
+      type: csv
+      minSize: 50b
+      csv: { minRows: 5 }
+  - expectDownload:
+      trigger: { click: { target: { text: PDF 내보내기 } } }
+      name: "*.pdf"
+      type: pdf
+      minSize: 1kb
+      contains: ${vars.reportName}
+  - expect: { console: { errors: 0 }, network: { failed: 0 } }

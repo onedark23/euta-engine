@@ -1,0 +1,43 @@
+{
+  "name": "@euta/mcp-server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "euta stdio MCP server: script execution, run results, and AI exploratory sessions",
+  "type": "module",
+  "main": "./dist/main.js",
+  "types": "./dist/main.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/main.d.ts",
+      "import": "./dist/main.js"
+    },
+    "./tools": {
+      "types": "./dist/tools.d.ts",
+      "import": "./dist/tools.js"
+    }
+  },
+  "bin": {
+    "euta-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@euta/core": "workspace:*",
+    "@modelcontextprotocol/server": "^2.1.0",
+    "zod": "^4.6"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "^2.1.0"
+  },
+  "optionalDependencies": {
+    "@euta/input-os": "workspace:*"
+  }
+}

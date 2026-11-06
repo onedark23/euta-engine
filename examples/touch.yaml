@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../packages/core/schema/euta-script.schema.json
+# 모바일 디바이스 프리셋(터치 에뮬레이션)으로 탭
+version: 1
+name: Touch tap on mobile
+target:
+  baseUrl: ${env.BASE_URL}
+browser:
+  device: Pixel 7
+steps:
+  - goto: /touch
+  - tap: { target: { role: button, name: 탭하세요 } }
+  - expect: { text: { target: { testId: touch-result }, equals: touched } }

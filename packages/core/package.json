@@ -1,0 +1,47 @@
+{
+  "name": "@euta/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "euta core: YAML DSL, Playwright runner, measurement, storage, events, report",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./describe": {
+      "types": "./dist/dsl/describe.d.ts",
+      "import": "./dist/dsl/describe.js"
+    },
+    "./precheck": {
+      "types": "./dist/dsl/precheck.d.ts",
+      "import": "./dist/dsl/precheck.js"
+    },
+    "./schema.json": "./schema/euta-script.schema.json"
+  },
+  "files": [
+    "dist",
+    "schema"
+  ],
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/emit-schema.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "pixelmatch": "^7",
+    "playwright": "^1.64.1",
+    "pngjs": "^7",
+    "unpdf": "^1.8",
+    "yaml": "^2.9",
+    "zod": "^4.6"
+  },
+  "devDependencies": {
+    "@types/pngjs": "^6.0.5"
+  }
+}

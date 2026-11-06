@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../packages/core/schema/euta-script.schema.json
+# 실제 OS 커서·키보드로 입력 (input: os) — 수동 검증용. 헤드풀 전용, 실행 중 마우스·키보드를 건드리지 말 것.
+# 준비: @euta/input-os 설치(워크스페이스에 포함), macOS 는 터미널 앱에 손쉬운 사용(Accessibility) 권한,
+#       입력 소스는 영문(ABC). 가이드: euta-workspace/60.테스트/TEST_OS입력-어댑터_Plan.md
+# 실행: pnpm fixture  →  BASE_URL=http://127.0.0.1:4173 pnpm euta run examples/os-input.yaml
+version: 1
+name: OS input tour
+target:
+  baseUrl: ${env.BASE_URL}
+browser:
+  headless: false          # input: os 는 헤드풀 필수
+  viewport: { width: 1100, height: 720 }
+defaults:
+  input: os                # 모든 입력 스텝을 OS 커서·키보드로
+  settle: dom-stable
+  timeout: 10s
+steps:
+  - goto: /widgets
+  - check: { target: { label: 약관 동의 } }
+  - type: { target: { label: 메모 }, text: "hello 안녕", delay: 40ms }
+  - press: { target: { label: 단축키 }, key: Enter }
+  - dblclick: { target: { role: button, name: 더블클릭 } }
+  - hover: { target: { role: button, name: 마우스 올리기 } }
+  - drag: { from: { text: 끌기, exact: true }, to: { testId: drop } }
+  - expect: { text: { target: { testId: typed-echo }, equals: "hello 안녕" } }
+  - expect: { text: { target: { testId: key-log }, contains: enter } }
+  - expect: { text: { target: { testId: dbl-result }, equals: double clicked } }
+  - expect: { text: { target: { testId: hover-result }, equals: hovered } }
+  - expect: { text: { target: { testId: drop }, equals: dropped } }
+  - scroll: { by: { y: 1200 } }
+  - scroll: { to: bottom }
+  - expect: { visible: { text: 바닥 도착 } }
+  - select: { target: { label: 요금제 }, label: 프로 }
+    input: browser           # 네이티브 <select> 팝업은 OS 입력 미지원 → 브라우저 입력
+  - expect: { console: { errors: 0 } }

@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../packages/core/schema/euta-script.schema.json
+# 입력 스텝 모음 (select · check · upload · type · press · dblclick · hover · drag · scroll · group · optional)
+version: 1
+name: Widgets tour
+target:
+  baseUrl: ${env.BASE_URL}
+defaults:
+  settle: dom-stable
+steps:
+  - goto: /widgets
+  - group:
+      name: 폼 입력
+      steps:
+        - select: { target: { label: 요금제 }, label: 프로 }
+        - check: { target: { label: 약관 동의 } }
+        - upload: { target: { label: 첨부 파일 }, files: fixtures/upload.txt }
+        - type: { target: { label: 메모 }, text: hello, delay: 20ms }
+        - press: { target: { label: 단축키 }, key: Enter }
+        - expect: { text: { target: { testId: typed-echo }, equals: hello } }
+        - expect: { text: { target: { testId: key-log }, contains: enter } }
+        - expect: { visible: { text: upload.txt } }
+  - dblclick: { target: { role: button, name: 더블클릭 } }
+  - hover: { target: { role: button, name: 마우스 올리기 } }
+  - drag: { from: { text: 끌기, exact: true }, to: { testId: drop } }
+  - expect:
+      text: { target: { testId: dbl-result }, equals: double clicked }
+  - expect: { text: { target: { testId: hover-result }, equals: hovered } }
+  - expect: { text: { target: { testId: drop }, equals: dropped } }
+  - click: { target: { text: 존재하지 않는 버튼 } }
+    optional: true
+    timeout: 500ms
+  - scroll: { to: bottom }
+  - expect: { visible: { text: 바닥 도착 } }
+  - scroll: { by: { y: -300 } }
+  - wait: { ms: 100ms }

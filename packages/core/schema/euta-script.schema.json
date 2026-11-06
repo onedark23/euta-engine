@@ -1,0 +1,2263 @@
+{
+  "$id": "https://euta.local/schema/euta-script.schema.json",
+  "title": "euta test script",
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "number",
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "target": {
+      "type": "object",
+      "properties": {
+        "baseUrl": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "browser": {
+      "type": "object",
+      "properties": {
+        "engine": {
+          "type": "string",
+          "enum": [
+            "chromium",
+            "firefox",
+            "webkit"
+          ]
+        },
+        "viewport": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "height": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": [
+            "width",
+            "height"
+          ],
+          "additionalProperties": false
+        },
+        "device": {
+          "description": "Playwright device preset, e.g. \"iPhone 15\"",
+          "type": "string"
+        },
+        "headless": {
+          "type": "boolean"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "hasTouch": {
+          "description": "Enable touch emulation (required for tap)",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "vars": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
+      }
+    },
+    "defaults": {
+      "type": "object",
+      "properties": {
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "record": {
+      "type": "object",
+      "properties": {
+        "video": {
+          "description": "true | false | on-failure (record, but keep the file only when the run is not passed)",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string",
+              "const": "on-failure"
+            }
+          ]
+        },
+        "trace": {
+          "description": "true | false | on-failure (record, but keep the file only when the run is not passed)",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string",
+              "const": "on-failure"
+            }
+          ]
+        },
+        "dom": {
+          "description": "Per-step DOM snapshots for selector check / page map: true (default) | false | on-failure",
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "string",
+              "const": "on-failure"
+            }
+          ]
+        },
+        "har": {
+          "type": "boolean"
+        },
+        "console": {
+          "type": "boolean"
+        },
+        "screenshots": {
+          "type": "string",
+          "enum": [
+            "each-step",
+            "on-failure",
+            "none"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "steps": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Step"
+      }
+    }
+  },
+  "required": [
+    "version",
+    "name",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "description": "euta test script (YAML DSL v1)",
+  "definitions": {
+    "Duration": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(ms|s|m|h)\\s*$"
+        }
+      ],
+      "description": "Duration: number (ms) or \"500ms\" | \"2s\" | \"1m\" | \"1h\""
+    },
+    "Step": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Step_goto"
+        },
+        {
+          "$ref": "#/definitions/Step_click"
+        },
+        {
+          "$ref": "#/definitions/Step_dblclick"
+        },
+        {
+          "$ref": "#/definitions/Step_hover"
+        },
+        {
+          "$ref": "#/definitions/Step_tap"
+        },
+        {
+          "$ref": "#/definitions/Step_fill"
+        },
+        {
+          "$ref": "#/definitions/Step_type"
+        },
+        {
+          "$ref": "#/definitions/Step_press"
+        },
+        {
+          "$ref": "#/definitions/Step_select"
+        },
+        {
+          "$ref": "#/definitions/Step_check"
+        },
+        {
+          "$ref": "#/definitions/Step_uncheck"
+        },
+        {
+          "$ref": "#/definitions/Step_upload"
+        },
+        {
+          "$ref": "#/definitions/Step_scroll"
+        },
+        {
+          "$ref": "#/definitions/Step_drag"
+        },
+        {
+          "$ref": "#/definitions/Step_wait"
+        },
+        {
+          "$ref": "#/definitions/Step_expect"
+        },
+        {
+          "$ref": "#/definitions/Step_measure"
+        },
+        {
+          "$ref": "#/definitions/Step_expectDownload"
+        },
+        {
+          "$ref": "#/definitions/Step_visual"
+        },
+        {
+          "$ref": "#/definitions/Step_group"
+        },
+        {
+          "$ref": "#/definitions/Step_ai"
+        },
+        {
+          "$ref": "#/definitions/Step_manual"
+        }
+      ],
+      "description": "One action key plus optional common options (name, timeout, input, settle, optional, screenshot, mask)"
+    },
+    "Step_goto": {
+      "type": "object",
+      "properties": {
+        "goto": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "properties": {
+                "url": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "Path (relative to target.baseUrl) or absolute URL"
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "goto"
+      ],
+      "additionalProperties": false
+    },
+    "Target": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "description": "CSS selector shorthand"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "role": {
+              "description": "ARIA role, e.g. button, link, row",
+              "type": "string"
+            },
+            "name": {
+              "description": "Accessible name (with role)",
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "placeholder": {
+              "type": "string"
+            },
+            "testId": {
+              "description": "data-testid attribute",
+              "type": "string"
+            },
+            "css": {
+              "description": "CSS selector (last resort)",
+              "type": "string"
+            },
+            "exact": {
+              "type": "boolean"
+            },
+            "nth": {
+              "description": "Pick the n-th match (0-based, -1 = last)",
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          },
+          "additionalProperties": false
+        }
+      ],
+      "description": "Element target: role+name, label, text, placeholder, testId, css (or a CSS string)"
+    },
+    "Step_click": {
+      "type": "object",
+      "properties": {
+        "click": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "$ref": "#/definitions/Target"
+            },
+            "button": {
+              "type": "string",
+              "enum": [
+                "left",
+                "right",
+                "middle"
+              ]
+            },
+            "clickCount": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            },
+            "position": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "x",
+                "y"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "click"
+      ],
+      "additionalProperties": false
+    },
+    "Step_dblclick": {
+      "type": "object",
+      "properties": {
+        "dblclick": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "$ref": "#/definitions/Target"
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "dblclick"
+      ],
+      "additionalProperties": false
+    },
+    "Step_hover": {
+      "type": "object",
+      "properties": {
+        "hover": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "$ref": "#/definitions/Target"
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "hover"
+      ],
+      "additionalProperties": false
+    },
+    "Step_tap": {
+      "type": "object",
+      "properties": {
+        "tap": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "$ref": "#/definitions/Target"
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "tap"
+      ],
+      "additionalProperties": false
+    },
+    "Step_fill": {
+      "type": "object",
+      "properties": {
+        "fill": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "$ref": "#/definitions/Target"
+            },
+            "value": {
+              "type": [
+                "string",
+                "number"
+              ]
+            }
+          },
+          "required": [
+            "target",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "fill"
+      ],
+      "additionalProperties": false
+    },
+    "Step_type": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "$ref": "#/definitions/Target"
+            },
+            "text": {
+              "type": [
+                "string",
+                "number"
+              ]
+            },
+            "delay": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Duration"
+                }
+              ]
+            }
+          },
+          "required": [
+            "target",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "additionalProperties": false
+    },
+    "Step_press": {
+      "type": "object",
+      "properties": {
+        "press": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "minLength": 1
+            },
+            "target": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Target"
+                }
+              ]
+            }
+          },
+          "required": [
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "press"
+      ],
+      "additionalProperties": false
+    },
+    "Step_select": {
+      "type": "object",
+      "properties": {
+        "select": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "$ref": "#/definitions/Target"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "select"
+      ],
+      "additionalProperties": false
+    },
+    "Step_check": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "$ref": "#/definitions/Target"
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "check"
+      ],
+      "additionalProperties": false
+    },
+    "Step_uncheck": {
+      "type": "object",
+      "properties": {
+        "uncheck": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "$ref": "#/definitions/Target"
+            }
+          },
+          "required": [
+            "target"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "uncheck"
+      ],
+      "additionalProperties": false
+    },
+    "Step_upload": {
+      "type": "object",
+      "properties": {
+        "upload": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "$ref": "#/definitions/Target"
+            },
+            "files": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "minItems": 1,
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "target",
+            "files"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "upload"
+      ],
+      "additionalProperties": false
+    },
+    "Step_scroll": {
+      "type": "object",
+      "properties": {
+        "scroll": {
+          "type": "object",
+          "properties": {
+            "target": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Target"
+                }
+              ]
+            },
+            "to": {
+              "type": "string",
+              "enum": [
+                "top",
+                "bottom"
+              ]
+            },
+            "by": {
+              "type": "object",
+              "properties": {
+                "x": {
+                  "type": "number"
+                },
+                "y": {
+                  "type": "number"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "scroll"
+      ],
+      "additionalProperties": false
+    },
+    "Step_drag": {
+      "type": "object",
+      "properties": {
+        "drag": {
+          "type": "object",
+          "properties": {
+            "from": {
+              "$ref": "#/definitions/Target"
+            },
+            "to": {
+              "$ref": "#/definitions/Target"
+            }
+          },
+          "required": [
+            "from",
+            "to"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "drag"
+      ],
+      "additionalProperties": false
+    },
+    "Step_wait": {
+      "type": "object",
+      "properties": {
+        "wait": {
+          "type": "object",
+          "properties": {
+            "ms": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Duration"
+                }
+              ]
+            },
+            "for": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "network-idle"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "visible": {
+                      "$ref": "#/definitions/Target"
+                    }
+                  },
+                  "required": [
+                    "visible"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "hidden": {
+                      "$ref": "#/definitions/Target"
+                    }
+                  },
+                  "required": [
+                    "hidden"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "reload": {
+              "description": "Reload the page at this interval (min 10s) while the visible/hidden/url condition is unmet, until the step timeout",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Duration"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "wait"
+      ],
+      "additionalProperties": false
+    },
+    "Step_expect": {
+      "type": "object",
+      "properties": {
+        "expect": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "description": "Substring, or /regex/",
+              "type": "string"
+            },
+            "title": {
+              "description": "Substring, or /regex/",
+              "type": "string"
+            },
+            "visible": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Target"
+                }
+              ]
+            },
+            "hidden": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Target"
+                }
+              ]
+            },
+            "text": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "$ref": "#/definitions/Target"
+                },
+                "equals": {
+                  "type": "string"
+                },
+                "contains": {
+                  "type": "string"
+                },
+                "matches": {
+                  "description": "Regular expression",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            },
+            "count": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "$ref": "#/definitions/Target"
+                },
+                "equals": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "min": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            },
+            "console": {
+              "type": "object",
+              "properties": {
+                "errors": {
+                  "description": "Exact count since run start",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "warnings": {
+                  "description": "Exact count since run start",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false
+            },
+            "network": {
+              "type": "object",
+              "properties": {
+                "failed": {
+                  "description": "Exact count of failed (4xx/5xx/aborted) requests since run start",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "slowerThan": {
+                  "allOf": [
+                    {
+                      "$ref": "#/definitions/Duration"
+                    }
+                  ]
+                },
+                "maxCount": {
+                  "description": "Max number of requests slower than slowerThan",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "LCP, CLS, INP, FCP, TTFB, DOMContentLoaded, Load, responseTime"
+                },
+                "min": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "$ref": "#/definitions/Duration"
+                    }
+                  ]
+                },
+                "max": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "$ref": "#/definitions/Duration"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "responseTime": {
+              "description": "Previous action -> screen settled",
+              "type": "object",
+              "properties": {
+                "max": {
+                  "$ref": "#/definitions/Duration"
+                }
+              },
+              "required": [
+                "max"
+              ],
+              "additionalProperties": false
+            },
+            "enabled": {
+              "description": "The element is enabled (not disabled / aria-disabled)",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Target"
+                }
+              ]
+            },
+            "disabled": {
+              "description": "The element is disabled (disabled / aria-disabled)",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Target"
+                }
+              ]
+            },
+            "attribute": {
+              "description": "Attribute value; without equals/contains/matches the attribute must exist",
+              "type": "object",
+              "properties": {
+                "target": {
+                  "$ref": "#/definitions/Target"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Attribute name, e.g. aria-busy, href"
+                },
+                "equals": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                "contains": {
+                  "type": [
+                    "string",
+                    "number",
+                    "boolean"
+                  ]
+                },
+                "matches": {
+                  "description": "Regular expression",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "target",
+                "name"
+              ],
+              "additionalProperties": false
+            },
+            "style": {
+              "description": "Computed style value (getComputedStyle)",
+              "type": "object",
+              "properties": {
+                "target": {
+                  "$ref": "#/definitions/Target"
+                },
+                "name": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "CSS property, e.g. cursor, background-color"
+                },
+                "equals": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "contains": {
+                  "type": [
+                    "string",
+                    "number"
+                  ]
+                },
+                "matches": {
+                  "description": "Regular expression",
+                  "type": "string"
+                },
+                "hover": {
+                  "description": "Hover the element first (e.g. for cursor)",
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "target",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "expect"
+      ],
+      "additionalProperties": false
+    },
+    "Step_measure": {
+      "type": "object",
+      "properties": {
+        "measure": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "screenshot",
+                "web-vitals",
+                "timing",
+                "visual"
+              ]
+            },
+            {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "screenshot",
+                  "web-vitals",
+                  "timing",
+                  "visual"
+                ]
+              }
+            }
+          ]
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "measure"
+      ],
+      "additionalProperties": false
+    },
+    "Step_expectDownload": {
+      "type": "object",
+      "properties": {
+        "expectDownload": {
+          "type": "object",
+          "properties": {
+            "trigger": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Step"
+                }
+              ]
+            },
+            "name": {
+              "description": "File name glob, e.g. *.pdf",
+              "type": "string"
+            },
+            "minSize": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Size"
+                }
+              ]
+            },
+            "maxSize": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Size"
+                }
+              ]
+            },
+            "type": {
+              "description": "File extension, e.g. pdf, csv",
+              "type": "string"
+            },
+            "contains": {
+              "description": "Text that must appear in the file (PDF/text)",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "csv": {
+              "type": "object",
+              "properties": {
+                "minRows": {
+                  "description": "Data rows, header excluded",
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false
+            },
+            "zip": {
+              "description": "The file must be a zip; count of matching entries (no min/max = at least 1)",
+              "type": "object",
+              "properties": {
+                "entries": {
+                  "description": "Entry path glob, e.g. *.png (default: all files)",
+                  "type": "string",
+                  "minLength": 1
+                },
+                "min": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "max": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "expectDownload"
+      ],
+      "additionalProperties": false
+    },
+    "Size": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*\\d+(\\.\\d+)?\\s*(b|kb|mb|gb)\\s*$"
+        }
+      ],
+      "description": "Size: number (bytes) or \"512b\" | \"10kb\" | \"2mb\""
+    },
+    "Step_visual": {
+      "type": "object",
+      "properties": {
+        "visual": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^[\\w.-]+$"
+            },
+            "target": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Target"
+                }
+              ]
+            },
+            "threshold": {
+              "description": "Allowed ratio of differing pixels (default 0.01)",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "fullPage": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "visual"
+      ],
+      "additionalProperties": false
+    },
+    "Step_group": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "steps": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/Step"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "name",
+            "steps"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "group"
+      ],
+      "additionalProperties": false
+    },
+    "Step_ai": {
+      "type": "object",
+      "properties": {
+        "ai": {
+          "type": "object",
+          "properties": {
+            "instruction": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "instruction"
+          ],
+          "additionalProperties": false,
+          "description": "Reserved for phase 2 (not supported in phase 1)"
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "ai"
+      ],
+      "additionalProperties": false
+    },
+    "Step_manual": {
+      "type": "object",
+      "properties": {
+        "manual": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "properties": {
+                "instruction": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "reason": {
+                  "description": "Why it is not automated",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "instruction"
+              ],
+              "additionalProperties": false
+            }
+          ],
+          "description": "A check left to a person: never executed, recorded as skipped + manual (run status unaffected)"
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "manual"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

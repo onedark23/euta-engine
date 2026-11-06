@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=../packages/core/schema/euta-script.schema.json
+# 첫 실행은 기준 이미지를 만들고(통과), 다음 실행부터 픽셀 비교한다.
+# 기준 이미지 위치: examples/baselines/visual-baseline/ (또는 --baseline-dir)
+version: 1
+name: Visual baseline
+target:
+  baseUrl: ${env.BASE_URL}
+vars:
+  variant: stable
+record:
+  screenshots: on-failure
+steps:
+  - goto: /visual?variant=${vars.variant}
+  - visual: { name: visual-page, threshold: 0.001 }
+  - visual: { name: color-boxes, target: { css: "div[style*='display:flex']" } }

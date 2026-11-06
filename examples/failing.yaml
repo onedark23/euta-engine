@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=../packages/core/schema/euta-script.schema.json
+# 의도적으로 실패하는 스크립트 — 종료 코드(1)와 실패 리포트 확인용
+version: 1
+name: Deliberately failing
+target:
+  baseUrl: ${env.BASE_URL}
+defaults:
+  timeout: 2s
+steps:
+  - goto: /login
+  - expect: { title: 존재하지 않는 제목 }
+  - click: { target: { role: button, name: 로그인 } }

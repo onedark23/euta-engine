@@ -9,6 +9,9 @@ describe('run verdict helpers (SPEC_스크립트-안정화)', () => {
     expect(groupKey(a)).toBe(groupKey(b));
     expect(groupKey(a)).not.toBe(groupKey(c));
     expect(groupKey({ goto: '/a' })).toBe(groupKey({ goto: '/a', name: 'open' }));
+    // A target's name is content: two different buttons are different steps.
+    expect(groupKey({ group: { steps: [{ click: { target: { role: 'button', name: '저장' } } }] } })).not.toBe(groupKey({ group: { steps: [{ click: { target: { role: 'button', name: '삭제' } } }] } }));
+    expect(groupKey({ group: { name: 'a', steps: [{ group: { name: 'inner', steps: [{ goto: '/x', name: 'n' }] } }] } })).toBe(groupKey({ group: { name: 'b', steps: [{ group: { name: 'other', steps: [{ goto: '/x' }] } }] } }));
   });
 
   it('setupGroupKeys keeps top-level steps shared by at least k scripts', () => {
@@ -35,6 +38,9 @@ describe('run verdict helpers (SPEC_스크립트-안정화)', () => {
     expect(nameSimilarity(decomposed, 'Café')).toBe(1);
     expect(nameSimilarity('다시 실행', '다시실행')).toBeGreaterThanOrEqual(WORDING_SIMILARITY);
     expect(nameSimilarity('Submit order', 'Submit orders')).toBeGreaterThanOrEqual(WORDING_SIMILARITY);
+    expect(nameSimilarity('상세', '상세 정보')).toBeGreaterThanOrEqual(WORDING_SIMILARITY); // contained
+    expect(nameSimilarity('Delete', 'Delete item')).toBeGreaterThanOrEqual(WORDING_SIMILARITY);
+    expect(nameSimilarity('목록 보기', '목록 열기')).toBeLessThan(WORDING_SIMILARITY); // a different verb is not a wording change
     expect(nameSimilarity('삭제', '임시 저장')).toBeLessThan(WORDING_SIMILARITY);
     expect(nameSimilarity('Delete', 'Settings')).toBeLessThan(WORDING_SIMILARITY);
   });

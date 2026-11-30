@@ -52,10 +52,23 @@ export interface JudgeOptions {
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
-/** Content key of a top-level step: its steps without display names and time limits. */
+/** A step without its own display name and time limit (targets keep their names); groups and download triggers recursively. */
+function canonStep(step: unknown): unknown {
+  if (!isObj(step)) return step;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(step)) {
+    if (k === 'name' || k === 'timeout') continue;
+    if (k === 'group' && isObj(v)) out.group = { steps: Array.isArray(v.steps) ? v.steps.map(canonStep) : v.steps };
+    else if (k === 'expectDownload' && isObj(v) && v.trigger !== undefined) out.expectDownload = { ...v, trigger: canonStep(v.trigger) };
+    else out[k] = v;
+  }
+  return out;
+}
+
+/** Content key of a top-level step: its steps without display names and time limits (target names count). */
 export function groupKey(step: unknown): string {
   const body = isObj(step) && isObj(step.group) ? step.group.steps : step;
-  return JSON.stringify(body, (k, v) => (k === 'name' || k === 'timeout' ? undefined : v));
+  return JSON.stringify(Array.isArray(body) ? body.map(canonStep) : canonStep(body));
 }
 
 /** Keys of top-level steps that appear (same content) in at least \`k\` of the scripts (default 3). */
@@ -90,7 +103,12 @@ function dice(a: string, b: string): number {
 /** Similarity of two visible names (0..1): normalized (NFC, spaces, case), also compared without spaces. Language independent. */
 export function nameSimilarity(a: string, b: string): number {
   const x = norm(a), y = norm(b);
-  return Math.max(dice(x, y), dice(x.replace(/ /g, ''), y.replace(/ /g, '')));
+  const xs = x.replace(/ /g, ''), ys = y.replace(/ /g, '');
+  let s = Math.max(dice(x, y), dice(xs, ys));
+  // One name contained in the other ("상세" → "상세 정보", "Delete" → "Delete item"): same rule as the candidate finder.
+  const [short, long] = xs.length <= ys.length ? [xs, ys] : [ys, xs];
+  if (short.length >= 2 && long.includes(short)) s = Math.max(s, 0.6 + (0.4 * short.length) / long.length);
+  return s;
 }
 export const WORDING_SIMILARITY = 0.6;
 

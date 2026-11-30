@@ -176,6 +176,30 @@ export interface FixtureServer {
   close(): Promise<void>;
 }
 
+/** /spa: one address, views switched by script (single-page app). v2 renames the button and changes the count. */
+const spaPage = (v: number): string =>
+  page(
+    'SPA - Fixture SaaS',
+    `<h1>SPA</h1><button id="go" data-testid="go">${v === 1 ? '목록 보기' : '전체 목록 보기'}</button><div id="view"></div>`,
+    `document.getElementById('go').addEventListener('click', () => { document.getElementById('view').innerHTML = '<h2 data-testid="view-title">${v === 1 ? '목록 3건' : '목록 4건'}</h2>'; });`,
+  );
+
+/** /hash: hash routing (#/detail). v2 renames the detail heading. */
+const hashPage = (v: number): string =>
+  page(
+    '해시 - Fixture SaaS',
+    '<div id="app"></div>',
+    `const r = () => { document.getElementById('app').innerHTML = location.hash === '#/detail' ? '<h1>${v === 1 ? '상세' : '상세 정보'}</h1>' : '<h1>홈</h1><a href="#/detail">상세로</a>'; }; addEventListener('hashchange', r); r();`,
+  );
+
+/** /modal: a dialog without ARIA (plain div). v2 renames its button and its class. */
+const modalPage = (v: number): string =>
+  page(
+    '모달 - Fixture SaaS',
+    `<h1>모달</h1><button id="open">열기</button><div class="modal" hidden><p>정말 진행할까요?</p><button class="${v === 1 ? 'ok' : 'confirm'}">${v === 1 ? '확인' : '확인하기'}</button></div>`,
+    `document.getElementById('open').addEventListener('click', () => { document.querySelector('.modal').hidden = false; });`,
+  );
+
 /** /hub: a shared entry step (menu button). v2 renames the button. */
 const hubPage = (v: number): string =>
   page('허브 - Fixture SaaS', `<h1>허브</h1><nav aria-label="주 메뉴"><a class="btn" role="button" href="/catalog">${v === 1 ? '카탈로그 열기' : '카탈로그 보기'}</a></nav>`);
@@ -300,6 +324,9 @@ document.getElementById('t').addEventListener('touchstart', () => { r.textConten
       return send(res, 200, String(version));
     }
     if (path === '/hub') return send(res, 200, hubPage(version));
+    if (path === '/spa') return send(res, 200, spaPage(version));
+    if (path === '/hash') return send(res, 200, hashPage(version));
+    if (path === '/modal') return send(res, 200, modalPage(version));
     if (path === '/catalog') return send(res, 200, catalogPage(version));
     if (path === '/selectors') return send(res, 200, selectorsPage());
     if (path === '/selectors.css') return send(res, 200, SELECTORS_CSS, { 'content-type': 'text/css; charset=utf-8' });

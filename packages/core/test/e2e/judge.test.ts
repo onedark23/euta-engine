@@ -35,6 +35,12 @@ describe('E2E: run verdict', () => {
     hub2: HUB + check('상품 B 보임', 'expect: { visible: { text: 상품 B } }'),
     hub3: HUB + check('가격 보임', 'expect: { visible: { testId: price-1 } }'),
     ok: CATALOG + check('제목 확인', 'expect: { visible: { role: heading, name: 카탈로그 } }'),
+    // Other kinds of sites: single-page app (one address), hash routing, a dialog without ARIA.
+    spaWording: check('SPA 목록 버튼', 'goto: /spa') + check('목록 보기', 'click: { target: { role: button, name: 목록 보기, exact: true } }'),
+    spaValue: check('SPA 열기', 'goto: /spa') + check('목록 건수', 'click: { target: { testId: go } }') + check('건수 확인', 'expect: { text: { target: { testId: view-title }, equals: 목록 3건 } }'),
+    hashWording: check('해시 상세', 'goto: "/hash#/detail"') + check('상세 제목', 'expect: { visible: { role: heading, name: 상세, exact: true } }'),
+    modalStructure: check('모달 열기', 'goto: /modal') + check('열기', 'click: { target: { role: button, name: 열기 } }') + check('확인(구조)', "click: { target: { css: '.modal .ok' } }"),
+    modalWording: check('모달 열기', 'goto: /modal') + check('열기', 'click: { target: { role: button, name: 열기 } }') + check('확인(글자)', 'click: { target: { text: 확인, exact: true } }'),
   };
   const source = (k: string): string => header(k) + SCRIPTS[k]!;
   const run = (k: string, record?: string): Promise<RunResult> => runScript({ source: record ? header(k, record) + SCRIPTS[k]! : source(k) }, { runsDir }).result;
@@ -51,7 +57,7 @@ describe('E2E: run verdict', () => {
     site.setVersion(1);
     const v1: Record<string, RunResult> = {};
     for (const k of names) v1[k] = await run(k);
-    expect(Object.fromEntries(names.map((k) => [k, v1[k]!.status]))).toMatchObject({ value: 'passed', wording: 'passed', missing: 'passed', structure: 'passed', wrong: 'failed', hub1: 'passed', ok: 'passed' });
+    expect(Object.fromEntries(names.map((k) => [k, v1[k]!.status]))).toMatchObject({ value: 'passed', wording: 'passed', missing: 'passed', structure: 'passed', wrong: 'failed', hub1: 'passed', ok: 'passed', spaWording: 'passed', spaValue: 'passed', hashWording: 'passed', modalStructure: 'passed', modalWording: 'passed' });
 
     site.setVersion(2);
     const setupGroups = setupGroupKeys(names.map((k) => parseYaml(source(k)).value), 3);
@@ -69,6 +75,12 @@ describe('E2E: run verdict', () => {
     expect(verdicts.missing).toMatchObject({ verdict: 'failed', reason: 'missing', target: { count: 0 } });
     expect(verdicts.structure).toMatchObject({ verdict: 'broken', reason: 'structure', target: { kind: 'structure', count: 0 } });
     expect(verdicts.wrong).toMatchObject({ verdict: 'failed', reason: 'value', firstCheck: true });
+    expect(verdicts.spaWording).toMatchObject({ verdict: 'failed', reason: 'wording' });
+    expect(verdicts.spaWording!.candidates![0]).toMatchObject({ role: 'button', name: '전체 목록 보기' });
+    expect(verdicts.spaValue).toMatchObject({ verdict: 'failed', reason: 'value', target: { count: 1 } });
+    expect(verdicts.hashWording).toMatchObject({ verdict: 'failed', reason: 'wording' });
+    expect(verdicts.modalStructure).toMatchObject({ verdict: 'broken', reason: 'structure' });
+    expect(verdicts.modalWording).toMatchObject({ verdict: 'failed', reason: 'wording' });
     for (const k of ['hub1', 'hub2', 'hub3']) {
       expect(verdicts[k]).toMatchObject({ verdict: 'blocked', stepId: '1.2', blockedBy: { stepId: '1', name: '허브에서 카탈로그로 이동' } });
       expect(verdicts[k]!.target).toMatchObject({ kind: 'user', count: 0 }); // the blocking step's own evidence

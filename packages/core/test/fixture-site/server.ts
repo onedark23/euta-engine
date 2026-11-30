@@ -3,7 +3,8 @@
  * Pages: /login → /dashboard (CSV/PDF export), /console-error, /network,
  * /touch, /visual, /widgets, /reload-ready (ready from the N-th load), /selectors (radio buttons styled as
  * buttons, duplicate names, a panel hidden by an external stylesheet, a dialog — selector check),
- * /states (enabled/disabled buttons, attributes, a :hover cursor, ZIP / text downloads — stage 16 checks).
+ * /states (enabled/disabled buttons, attributes, a :hover cursor, ZIP / text downloads — stage 16 checks),
+ * /hub · /catalog (two versions switched by setVersion — run verdict, SPEC_스크립트-안정화).
  * APIs: /api/ok, /api/fail (500), /api/slow, /api/profile.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -170,11 +171,30 @@ export interface FixtureServer {
   url: string;
   port: number;
   server: Server;
+  /** Version of the /hub and /catalog pages (1 = original, 2 = changed site — run verdict tests). */
+  setVersion(v: 1 | 2): void;
   close(): Promise<void>;
 }
 
+/** /hub: a shared entry step (menu button). v2 renames the button. */
+const hubPage = (v: number): string =>
+  page('허브 - Fixture SaaS', `<h1>허브</h1><nav aria-label="주 메뉴"><a class="btn" role="button" href="/catalog">${v === 1 ? '카탈로그 열기' : '카탈로그 보기'}</a></nav>`);
+
+/** /catalog: v1 = table list, "임시저장", price 1000, "삭제"; v2 = card list, "임시 저장", price 1200, no "삭제". */
+const catalogPage = (v: number): string =>
+  page(
+    '카탈로그 - Fixture SaaS',
+    `<h1>카탈로그</h1>
+<p>가격: <span data-testid="price-1">${v === 1 ? '1000' : '1200'}</span></p>
+<button>${v === 1 ? '임시저장' : '임시 저장'}</button>${v === 1 ? '<button>삭제</button>' : ''}
+${v === 1
+  ? '<table><thead><tr><th>이름</th><th>상태</th></tr></thead><tbody><tr><td>상품 A</td><td class="status">완료</td></tr><tr><td>상품 B</td><td class="status">대기</td></tr></tbody></table>'
+  : '<section aria-label="상품 목록"><article class="card"><h2>상품 A</h2><p class="status">완료</p></article><article class="card"><h2>상품 B</h2><p class="status">대기</p></article></section>'}`,
+  );
+
 export async function startFixtureServer(port = 0): Promise<FixtureServer> {
   const reloadCounts = new Map<string, number>();
+  let version = 1;
   const server = createServer((req, res) => void handle(req, res));
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const url = new URL(req.url ?? '/', 'http://localhost');
@@ -274,6 +294,8 @@ document.getElementById('t').addEventListener('touchstart', () => { r.textConten
     if (path === '/export-notes.txt') {
       return send(res, 200, 'notes\n', { 'content-type': 'text/plain; charset=utf-8', 'content-disposition': 'attachment; filename="notes.zip"' });
     }
+    if (path === '/hub') return send(res, 200, hubPage(version));
+    if (path === '/catalog') return send(res, 200, catalogPage(version));
     if (path === '/selectors') return send(res, 200, selectorsPage());
     if (path === '/selectors.css') return send(res, 200, SELECTORS_CSS, { 'content-type': 'text/css; charset=utf-8' });
     if (path === '/reload-ready') {
@@ -292,6 +314,9 @@ document.getElementById('t').addEventListener('touchstart', () => { r.textConten
     url: `http://127.0.0.1:${actual}`,
     port: actual,
     server,
+    setVersion: (v) => {
+      version = v;
+    },
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();

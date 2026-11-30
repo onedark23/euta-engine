@@ -120,6 +120,23 @@ export {
   type TargetUse,
   type TargetVerdict,
 } from './inspect/check.js';
+export {
+  judgeRun,
+  groupKey,
+  setupGroupKeys,
+  isStructuralTarget,
+  nameSimilarity,
+  stepPassedIn,
+  writeVerdict,
+  readVerdict,
+  VERDICT_FILE,
+  WORDING_SIMILARITY,
+  type RunVerdict,
+  type RunVerdictKind,
+  type FailedReason,
+  type BrokenReason,
+  type JudgeOptions,
+} from './inspect/judge.js';
 export { pageMap, ariaStructure, DEFAULT_MAX_SCREENS, DEFAULT_MAX_LINES, type PageMapOptions, type PageMapResult, type PageScreen } from './inspect/page-map.js';
 export { loadRunSnapshots, NoDomSnapshotsError, NO_DOM_SNAPSHOTS, type RunSnapshots, type SnapshotRef } from './inspect/snapshots.js';
 export { snapshotsFromTrace } from './inspect/trace.js';

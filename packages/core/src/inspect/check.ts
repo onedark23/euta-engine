@@ -184,7 +184,7 @@ function wantOf(t: TargetSpec): string | undefined {
   return t.name ?? t.label ?? t.text ?? t.placeholder ?? t.testId;
 }
 
-async function candidatesFor(page: Page, target: TargetSpec, verdict: TargetVerdict, use: TargetUse, max: number): Promise<TargetCandidate[]> {
+export async function candidatesFor(page: Page, target: TargetSpec, verdict: TargetVerdict, use: TargetUse, max: number): Promise<TargetCandidate[]> {
   let handles: ElementHandle[] = [];
   if (verdict === 'ambiguous') handles = await resolveTarget(page, target).filter({ visible: true }).elementHandles();
   const want = wantOf(target);

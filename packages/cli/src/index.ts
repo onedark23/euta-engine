@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import {
   EUTA_VERSION,
   formatIssues,
   getJsonSchema,
   installBrowsers,
+  judgeRun,
   loadSecretsFile,
+  parseYaml,
+  setupGroupKeys,
+  writeVerdict,
   regenerateReport,
   RunIndex,
   runScript,
@@ -37,6 +41,7 @@ Usage:
   euta runs list [--runs-dir <dir>] [--limit n] [--status s] [--json]
   euta runs show <run-id> [--runs-dir <dir>] [--json]
   euta report <run-id> [--runs-dir <dir>]
+  euta judge <run-dir> [--scripts <dir>] [--setup-k n] [--write] [--json]
   euta schema [--out <file>]
   euta install-browsers [chromium firefox webkit] [--with-deps]
   euta mcp [--runs-dir <dir>] [--secrets <file>] [--baseline-dir <dir>]   stdio MCP server (same as euta-mcp)
@@ -243,6 +248,38 @@ async function cmdReport(args: string[]): Promise<number> {
   return EXIT.passed;
 }
 
+/** Verdict of a finished run (SPEC_스크립트-안정화). Exit 0 whatever the verdict; 2 when it cannot be computed. */
+async function cmdJudge(args: string[]): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: { scripts: { type: 'string' }, 'setup-k': { type: 'string' }, write: { type: 'boolean' }, json: { type: 'boolean' } },
+  });
+  const dir = positionals[0];
+  if (!dir) throw new UsageError('euta judge <run-dir>');
+  const runDir = resolve(dir);
+  if (!existsSync(join(runDir, 'run.json'))) {
+    process.stderr.write(`not a run folder (no run.json): ${runDir}\n`);
+    return EXIT.error;
+  }
+  let setupGroups: Set<string> | undefined;
+  if (values.scripts) {
+    const root = resolve(values.scripts);
+    const docs = readdirSync(root)
+      .filter((f) => /\.ya?ml$/i.test(f))
+      .map((f) => parseYaml(readFileSync(join(root, f), 'utf8')).value);
+    setupGroups = setupGroupKeys(docs, values['setup-k'] ? Number(values['setup-k']) : 3);
+  }
+  const v = await judgeRun(runDir, setupGroups ? { setupGroups } : {});
+  if (values.write) writeVerdict(runDir, v);
+  if (values.json) process.stdout.write(`${JSON.stringify(v, null, 2)}\n`);
+  else {
+    const extra = v.blockedBy ? ` — blocked by "${v.blockedBy.name}"` : v.step ? ` — step ${v.stepId}: ${v.step}` : '';
+    process.stdout.write(`${v.verdict}${v.reason ? ` (${v.reason})` : ''}${extra}\n`);
+  }
+  return EXIT.passed;
+}
+
 async function cmdSchema(args: string[]): Promise<number> {
   const { values } = parseArgs({ args, options: { out: { type: 'string' } } });
   const text = `${JSON.stringify(getJsonSchema(), null, 2)}\n`;
@@ -271,6 +308,8 @@ async function main(argv: string[]): Promise<number> {
         return await cmdRuns(rest);
       case 'report':
         return await cmdReport(rest);
+      case 'judge':
+        return await cmdJudge(rest);
       case 'schema':
         return await cmdSchema(rest);
       case 'install-browsers':

@@ -294,6 +294,11 @@ document.getElementById('t').addEventListener('touchstart', () => { r.textConten
     if (path === '/export-notes.txt') {
       return send(res, 200, 'notes\n', { 'content-type': 'text/plain; charset=utf-8', 'content-disposition': 'attachment; filename="notes.zip"' });
     }
+    if (path === '/__version') {
+      // Test control: switch /hub and /catalog to the changed site (app E2E runs the fixture as a separate process).
+      version = url.searchParams.get('v') === '2' ? 2 : 1;
+      return send(res, 200, String(version));
+    }
     if (path === '/hub') return send(res, 200, hubPage(version));
     if (path === '/catalog') return send(res, 200, catalogPage(version));
     if (path === '/selectors') return send(res, 200, selectorsPage());

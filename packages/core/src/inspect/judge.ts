@@ -157,6 +157,10 @@ export async function judgeRun(runDir: string, opts: JudgeOptions = {}): Promise
   if (t.kind === 'structure') return { ...base, verdict: 'broken', reason: 'structure', target: t, ...(cands.length ? { candidates: cands } : {}) };
   const want = wantOf(t.spec);
   const similar = want ? cands.filter((c) => { const n = c.name ?? candText(c.target); return !!n && norm(n) !== norm(want) ? nameSimilarity(n, want) >= WORDING_SIMILARITY : false; }) : [];
+  // Same role as the target first (a renamed button is a button), then the closest name.
+  const role = typeof t.spec === 'string' ? undefined : t.spec.role;
+  const score = (c: TargetCandidate): number => (role && c.role === role ? 1 : 0) + nameSimilarity(c.name ?? candText(c.target) ?? '', want ?? '') / 10;
+  similar.sort((a, b) => score(b) - score(a));
   return similar.length ? { ...base, reason: 'wording', target: t, candidates: similar } : { ...base, reason: 'missing', target: t };
 }
 

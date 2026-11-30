@@ -65,7 +65,7 @@ describe('E2E: run verdict', () => {
     expect(verdicts.value).toMatchObject({ verdict: 'failed', reason: 'value', stepId: '2.1', target: { kind: 'user', count: 1 } });
     expect(verdicts.value!.firstCheck).toBeUndefined();
     expect(verdicts.wording).toMatchObject({ verdict: 'failed', reason: 'wording', target: { kind: 'user', count: 0 } });
-    expect(verdicts.wording!.candidates!.map((c) => c.name)).toContain('임시 저장');
+    expect(verdicts.wording!.candidates![0]).toMatchObject({ role: 'button', name: '임시 저장' }); // same role first
     expect(verdicts.missing).toMatchObject({ verdict: 'failed', reason: 'missing', target: { count: 0 } });
     expect(verdicts.structure).toMatchObject({ verdict: 'broken', reason: 'structure', target: { kind: 'structure', count: 0 } });
     expect(verdicts.wrong).toMatchObject({ verdict: 'failed', reason: 'value', firstCheck: true });

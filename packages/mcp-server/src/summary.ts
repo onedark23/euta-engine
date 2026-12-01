@@ -81,7 +81,7 @@ export function overview(r: Pick<RunResult, 'runId' | 'kind' | 'name' | 'status'
   const flat = flattenSteps(r.steps);
   const failures = flat
     .filter((s) => s.status === 'failed' || s.status === 'error' || (s.status === 'skipped' && s.error && !/^skipped after step/.test(s.error)))
-    .filter((s) => s.action !== 'group' && s.action !== 'branch')
+    .filter((s) => s.action !== 'group' && !(s.action === 'branch' && s.branch))
     .map((s) => ({
       stepId: s.stepId,
       action: s.action,

@@ -190,15 +190,17 @@ export async function judgeRun(runDir: string, opts: JudgeOptions = {}): Promise
   if (!evidence.target || evidence.target.count === undefined) return { ...base, ...fallback(f), ...(evidence.note ? { note: evidence.note } : {}), ...(evidence.target ? { target: evidence.target } : {}) };
   const t = evidence.target;
   const cands = evidence.candidates ?? [];
+  const scopeNote = evidence.note ? { note: evidence.note } : {};
+  if (evidence.stateDiffers) return { ...base, reason: 'value', target: t, note: 'element found in another state' };
   if (t.count! > 0) return { ...base, reason: 'value', target: t };
-  if (t.kind === 'structure') return { ...base, verdict: 'broken', reason: 'structure', target: t, ...(cands.length ? { candidates: cands } : {}) };
+  if (t.kind === 'structure') return { ...base, verdict: 'broken', reason: 'structure', target: t, ...(cands.length ? { candidates: cands } : {}), ...scopeNote };
   const want = wantOf(t.spec);
   const similar = want ? cands.filter((c) => { const n = c.name ?? candText(c.target); return !!n && norm(n) !== norm(want) ? nameSimilarity(n, want) >= WORDING_SIMILARITY : false; }) : [];
   // Same role as the target first (a renamed button is a button), then the closest name.
   const role = typeof t.spec === 'string' ? undefined : t.spec.role;
   const score = (c: TargetCandidate): number => (role && c.role === role ? 1 : 0) + nameSimilarity(c.name ?? candText(c.target) ?? '', want ?? '') / 10;
   similar.sort((a, b) => score(b) - score(a));
-  return similar.length ? { ...base, reason: 'wording', target: t, candidates: similar } : { ...base, reason: 'missing', target: t };
+  return similar.length ? { ...base, reason: 'wording', target: t, candidates: similar, ...scopeNote } : { ...base, reason: 'missing', target: t, ...scopeNote };
 }
 
 function fallback(f: StepNode): Pick<RunVerdict, 'verdict' | 'reason'> {
@@ -212,7 +214,16 @@ function candText(t: TargetSpec): string | undefined {
   return typeof t === 'string' ? undefined : (t.name ?? t.label ?? t.text ?? t.placeholder);
 }
 
-interface Evidence { none?: boolean; target?: RunVerdict['target']; candidates?: TargetCandidate[]; note?: string }
+interface Evidence { none?: boolean; target?: RunVerdict['target']; candidates?: TargetCandidate[]; note?: string; stateDiffers?: boolean }
+
+const STATE_KEYS = ['checked', 'selected', 'pressed', 'expanded'] as const;
+/** The target without its own state filters (a wrong state is a different value, not a missing element). */
+function withoutState(t: TargetSpec): TargetSpec | undefined {
+  if (typeof t === 'string' || !STATE_KEYS.some((k) => t[k] !== undefined)) return undefined;
+  const out = { ...t };
+  for (const k of STATE_KEYS) delete out[k];
+  return out;
+}
 
 async function targetEvidence(runDir: string, run: RunJson, f: StepNode, raw: unknown, opts: JudgeOptions): Promise<Evidence> {
   if (raw === undefined) return { note: 'step not in the script' };
@@ -239,7 +250,19 @@ async function targetEvidence(runDir: string, run: RunJson, f: StepNode, raw: un
   const r = await SnapshotRenderer.open(set);
   try {
     const page = await r.show(ref);
-    const count = await resolveTarget(page, spec).filter({ visible: true }).count();
+    const visible = (t: TargetSpec): Promise<number> => resolveTarget(page, t).filter({ visible: true }).count();
+    const count = await visible(spec);
+    if (count === 0 && typeof spec !== 'string') {
+      // The element is there in another state (e.g. not selected): a different value, not a missing element.
+      const stateless = withoutState(spec);
+      if (stateless && (await visible(stateless)) > 0) return { target: { spec, kind, count }, stateDiffers: true };
+      // The scope itself is gone or renamed: judge the scope (its wording, or missing / structure).
+      if (spec.within !== undefined && (await visible(spec.within)) === 0) {
+        const w = spec.within;
+        const candidates = await candidatesFor(page, w, 'missing', 'expect.visible', opts.maxCandidates ?? 3).catch(() => []);
+        return { target: { spec: w, kind: isStructuralTarget(w) ? 'structure' : 'user', count: 0 }, note: 'scope (within) not found', ...(candidates.length ? { candidates } : {}) };
+      }
+    }
     const candidates = count === 0 ? await candidatesFor(page, spec, 'missing', it.use, opts.maxCandidates ?? 3).catch(() => []) : [];
     return { target: { spec, kind, count }, ...(candidates.length ? { candidates } : {}) };
   } finally {

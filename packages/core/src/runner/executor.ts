@@ -280,7 +280,7 @@ export class StepExecutor {
     if (SETTLE_ACTIONS.has(action) || JUDGE_ACTIONS.has(action)) await this.domSnapshot(stepId, 'after', action);
 
     // measure (screenshot evidence)
-    if (action !== 'group' && action !== 'branch') {
+    if (action !== 'group' && !(action === 'branch' && result.branch)) {
       const wantShot =
         common.screenshot === true ||
         (common.screenshot !== false &&

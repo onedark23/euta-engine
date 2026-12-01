@@ -82,6 +82,20 @@ describe('E2E: 18-2 DSL', () => {
     expect(await judgeRun(r.runDir)).toMatchObject({ verdict: 'failed', reason: 'value' });
   });
 
+  it('verdicts for the new conditions: a state filter in a check is a value; a renamed scope is judged on the scope', async () => {
+    site.setVersion(2);
+    const filtered = await run('state filter', '  - goto: /conditions\n  - expect: { visible: { role: tab, name: 폰트, selected: true } }\n');
+    expect(filtered.status).toBe('failed');
+    expect(await judgeRun(filtered.runDir)).toMatchObject({ verdict: 'failed', reason: 'value', note: 'element found in another state' });
+    const scoped = await run('scope renamed', '  - goto: /conditions\n  - click: { target: { role: button, name: 확인, within: { role: dialog, name: 에셋 관리하기 } } }\n');
+    expect(scoped.status).not.toBe('passed');
+    const v = await judgeRun(scoped.runDir);
+    expect(v).toMatchObject({ verdict: 'failed', reason: 'wording', note: 'scope (within) not found', target: { spec: { role: 'dialog', name: '에셋 관리하기' } } });
+    expect(v.candidates?.[0]).toMatchObject({ role: 'dialog', name: '에셋 관리' });
+    const gone = await run('scope gone', '  - goto: /conditions\n  - click: { target: { role: button, name: 확인, within: { role: navigation, name: 옆 메뉴 } } }\n');
+    expect(await judgeRun(gone.runDir)).toMatchObject({ verdict: 'failed', reason: 'missing', note: 'scope (within) not found' });
+  });
+
   it('state filters count the same on the DOM snapshot as on the live page (verdicts run on snapshots)', async () => {
     site.setVersion(1);
     const r = await run('snapshot state', USER);
@@ -128,6 +142,9 @@ describe('E2E: 18-2 DSL', () => {
     const e = await run('branch error', steps('error'));
     expect(e.status).toBe('failed');
     expect(e.steps[1]!.error).toMatch(/no case matched/);
+    // No case ran: the branch itself is the failed step (summary, failures, screenshot).
+    expect(e.summary).toMatchObject({ total: 2, failed: 1 });
+    expect(e.steps[1]!.screenshot).toBeTruthy();
     const s = await run('branch skip', steps('skip'));
     expect(s.status).toBe('passed');
     expect(s.steps[1]!.status).toBe('skipped');

@@ -95,8 +95,9 @@ export function flattenSteps(steps: StepResult[]): StepResult[] {
 }
 
 export function summarize(steps: StepResult[]): RunSummary {
-  // Groups and branches are containers; count the steps inside them.
-  const flat = flattenSteps(steps).filter((s) => s.action !== 'group' && s.action !== 'branch');
+  // Groups and branches that ran a case are containers; count the steps inside them. A branch with no
+  // matching case is itself the failed (or skipped) step.
+  const flat = flattenSteps(steps).filter((s) => s.action !== 'group' && !(s.action === 'branch' && s.branch));
   return {
     total: flat.length,
     passed: flat.filter((s) => s.status === 'passed').length,

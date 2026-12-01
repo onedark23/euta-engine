@@ -20,7 +20,19 @@ export interface TargetObject {
   css?: string;
   exact?: boolean;
   nth?: number;
+  /** Look only inside this element. */
+  within?: TargetSpec;
+  /** Keep elements containing this text somewhere inside (substring, case-insensitive). */
+  hasText?: string;
+  /** Keep elements containing this element. */
+  has?: TargetSpec;
+  /** State filters, valid with `role` only (getByRole options). */
+  checked?: boolean;
+  selected?: boolean;
+  pressed?: boolean;
+  expanded?: boolean;
 }
+export type StateKey = 'checked' | 'selected' | 'pressed' | 'expanded';
 /** A string target is shorthand for `{ css: "..." }`. */
 export type TargetSpec = string | TargetObject;
 
@@ -98,6 +110,8 @@ export interface ExpectArgs {
   attribute?: { target: TargetSpec; name: string; equals?: string | number | boolean; contains?: string | number | boolean; matches?: string };
   /** Computed style (getComputedStyle); `hover: true` hovers the element first (e.g. for `cursor`). */
   style?: { target: TargetSpec; name: string; equals?: string | number; contains?: string | number; matches?: string; hover?: boolean };
+  /** Element state; at least one key. */
+  state?: { target: TargetSpec } & Partial<Record<StateKey, boolean>>;
 }
 export type MeasureKind = 'screenshot' | 'web-vitals' | 'timing' | 'visual';
 export interface ExpectDownloadArgs {
@@ -120,6 +134,19 @@ export interface VisualArgs {
 export interface GroupArgs {
   name: string;
   steps: Step[];
+  /** Top-level groups only: setup (a failure blocks the check) or check (verdict). */
+  role?: 'setup' | 'check';
+}
+export type BranchWhen = { visible: TargetSpec } | { hidden: TargetSpec } | { url: string };
+export interface BranchCase {
+  when: BranchWhen;
+  steps: Step[];
+}
+/** Screen branch: re-check the cases' conditions in order until the step timeout; run the first that matches. */
+export interface BranchArgs {
+  cases: BranchCase[];
+  /** No case matched: error (default) fails the step, skip skips it. */
+  otherwise?: 'error' | 'skip';
 }
 export interface AiArgs {
   instruction: string;
@@ -148,6 +175,7 @@ export interface StepActions {
   expectDownload: ExpectDownloadArgs;
   visual: VisualArgs;
   group: GroupArgs;
+  branch: BranchArgs;
   ai: AiArgs;
   manual: ManualArgs;
 }

@@ -261,6 +261,9 @@
           "$ref": "#/definitions/Step_group"
         },
         {
+          "$ref": "#/definitions/Step_branch"
+        },
+        {
           "$ref": "#/definitions/Step_ai"
         },
         {
@@ -384,12 +387,49 @@
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
+            },
+            "within": {
+              "description": "Look only inside this element (scope), e.g. { role: dialog }",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Target"
+                }
+              ]
+            },
+            "hasText": {
+              "description": "Keep only elements containing this text somewhere inside (substring, case-insensitive)",
+              "type": "string",
+              "minLength": 1
+            },
+            "has": {
+              "description": "Keep only elements containing this element",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Target"
+                }
+              ]
+            },
+            "checked": {
+              "description": "State filter (with role)",
+              "type": "boolean"
+            },
+            "selected": {
+              "description": "State filter (with role)",
+              "type": "boolean"
+            },
+            "pressed": {
+              "description": "State filter (with role)",
+              "type": "boolean"
+            },
+            "expanded": {
+              "description": "State filter (with role)",
+              "type": "boolean"
             }
           },
           "additionalProperties": false
         }
       ],
-      "description": "Element target: role+name, label, text, placeholder, testId, css (or a CSS string)"
+      "description": "Element target: role+name, label, text, placeholder, testId, css (or a CSS string); optional within, hasText, has, state (with role), nth"
     },
     "Step_click": {
       "type": "object",
@@ -1692,6 +1732,31 @@
                 "name"
               ],
               "additionalProperties": false
+            },
+            "state": {
+              "description": "Element state: checked (checkbox/radio or aria-checked), selected (option or aria-selected), aria-pressed, aria-expanded",
+              "type": "object",
+              "properties": {
+                "target": {
+                  "$ref": "#/definitions/Target"
+                },
+                "checked": {
+                  "type": "boolean"
+                },
+                "selected": {
+                  "type": "boolean"
+                },
+                "pressed": {
+                  "type": "boolean"
+                },
+                "expanded": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
@@ -2065,6 +2130,14 @@
                   }
                 ]
               }
+            },
+            "role": {
+              "description": "Top-level groups only: setup (preparation — a failure blocks the check) or check (the expected result)",
+              "type": "string",
+              "enum": [
+                "setup",
+                "check"
+              ]
             }
           },
           "required": [
@@ -2117,6 +2190,138 @@
       },
       "required": [
         "group"
+      ],
+      "additionalProperties": false
+    },
+    "Step_branch": {
+      "type": "object",
+      "properties": {
+        "branch": {
+          "type": "object",
+          "properties": {
+            "cases": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "when": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "visible": {
+                            "$ref": "#/definitions/Target"
+                          }
+                        },
+                        "required": [
+                          "visible"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "hidden": {
+                            "$ref": "#/definitions/Target"
+                          }
+                        },
+                        "required": [
+                          "hidden"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "url": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "url"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ],
+                    "description": "Same conditions as wait.for: visible, hidden or url"
+                  },
+                  "steps": {
+                    "type": "array",
+                    "items": {
+                      "allOf": [
+                        {
+                          "$ref": "#/definitions/Step"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "when",
+                  "steps"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "otherwise": {
+              "description": "No case matched within the step timeout: error (default) or skip",
+              "type": "string",
+              "enum": [
+                "error",
+                "skip"
+              ]
+            }
+          },
+          "required": [
+            "cases"
+          ],
+          "additionalProperties": false
+        },
+        "name": {
+          "description": "Display name",
+          "type": "string"
+        },
+        "timeout": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Duration"
+            }
+          ]
+        },
+        "input": {
+          "type": "string",
+          "enum": [
+            "browser",
+            "os"
+          ]
+        },
+        "settle": {
+          "type": "string",
+          "enum": [
+            "network-idle",
+            "dom-stable",
+            "none"
+          ]
+        },
+        "optional": {
+          "description": "Continue the run even if this step fails",
+          "type": "boolean"
+        },
+        "screenshot": {
+          "description": "Take a screenshot after this step",
+          "type": "boolean"
+        },
+        "mask": {
+          "description": "Targets to hide in screenshots",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      },
+      "required": [
+        "branch"
       ],
       "additionalProperties": false
     },

@@ -28,7 +28,7 @@ export interface StepDescription {
 
 const ACTION_KEYS: readonly string[] = [
   'goto', 'click', 'dblclick', 'hover', 'tap', 'fill', 'type', 'press', 'select', 'check', 'uncheck', 'upload',
-  'scroll', 'drag', 'wait', 'expect', 'measure', 'expectDownload', 'visual', 'group', 'ai', 'manual',
+  'scroll', 'drag', 'wait', 'expect', 'measure', 'expectDownload', 'visual', 'group', 'branch', 'ai', 'manual',
 ];
 
 export const STEP_ICONS: Record<ActionName | 'unknown', string> = {
@@ -52,6 +52,7 @@ export const STEP_ICONS: Record<ActionName | 'unknown', string> = {
   expectDownload: '📥',
   visual: '🖼\uFE0F',
   group: '📁',
+  branch: '🔀',
   ai: '🤖',
   manual: '🙋',
   unknown: '❔',
@@ -151,9 +152,31 @@ export function describeTargetKo(t: TargetSpec | unknown): string {
   else if (t.testId !== undefined) base = `[${markRefs(str(t.testId))}]`;
   else if (t.css !== undefined) base = `요소 \`${markRefs(str(t.css))}\` ⚠`;
   else base = '(대상 없음)';
+  const states = STATE_KO.filter(([k]) => typeof t[k] === 'boolean').map(([k, yes, no]) => (t[k] ? yes : no));
+  if (states.length) base = `${states.join(' ')} ${base}`;
   if (typeof t.nth === 'number') base = `${t.nth === -1 ? '마지막' : `${t.nth + 1}번째`} ${base}`;
   if (t.exact === true) base += ' (정확히 일치)';
+  if (t.hasText !== undefined) base += ` ('${markRefs(str(t.hasText))}' 포함)`;
+  if (t.has !== undefined) base += ` (${describeTargetKo(t.has)} 있는)`;
+  if (t.within !== undefined) base = `${describeTargetKo(t.within)} 안 ${base}`;
   return base;
+}
+
+/** State key → Korean adjective when true / false. */
+const STATE_KO: ReadonlyArray<readonly ['checked' | 'selected' | 'pressed' | 'expanded', string, string]> = [
+  ['checked', '체크된', '체크 안 된'],
+  ['selected', '선택된', '선택 안 된'],
+  ['pressed', '눌린', '안 눌린'],
+  ['expanded', '펼쳐진', '접힌'],
+];
+
+/** A branch case condition in Korean (same shapes as wait.for). */
+function whenKo(w: unknown): string {
+  if (!isObj(w)) return '(조건 없음)';
+  if (w.visible !== undefined) return `${describeTargetKo(w.visible)} 보이면`;
+  if (w.hidden !== undefined) return `${describeTargetKo(w.hidden)} 안 보이면`;
+  if (w.url !== undefined) return `주소에 '${markRefs(str(w.url))}' 이면`;
+  return '(조건 없음)';
 }
 
 function unstableIn(v: unknown, key?: string): number {
@@ -264,6 +287,12 @@ export function describeExpectConditions(e: unknown): string[] {
       case 'disabled':
         out.push(`${describeTargetKo(v)} 사용 불가(비활성)`);
         break;
+      case 'state': {
+        const c = isObj(v) ? v : {};
+        const parts = STATE_KO.filter(([k]) => c[k] !== undefined).map(([k, yes, no]) => (c[k] === false ? no : yes));
+        out.push(`${describeTargetKo(c.target)} ${parts.join(', ') || '확인한'} 상태`);
+        break;
+      }
       case 'attribute':
         out.push(isObj(v) ? attributeCond(v) : '속성 확인');
         break;
@@ -398,7 +427,29 @@ function sentenceOf(action: ActionName, a: unknown, out: { details: string[]; ch
     case 'group': {
       const steps = Array.isArray(o.steps) ? o.steps : [];
       out.children = steps.map((s) => describeStep(s));
-      return `묶음: ${str(o.name) || '(이름 없음)'} (단계 ${steps.length}개)`;
+      const role = o.role === 'setup' ? '(준비) ' : o.role === 'check' ? '(확인) ' : '';
+      return `묶음: ${role}${str(o.name) || '(이름 없음)'} (단계 ${steps.length}개)`;
+    }
+    case 'branch': {
+      const cases = Array.isArray(o.cases) ? o.cases : [];
+      out.children = cases.map((c, k) => {
+        const cc = isObj(c) ? c : {};
+        const steps = Array.isArray(cc.steps) ? cc.steps : [];
+        const children = steps.map((s) => describeStep(s));
+        return {
+          action: 'branch' as const,
+          icon: STEP_ICONS.branch,
+          sentence: `경우 ${k + 1}: ${whenKo(cc.when)}${steps.length ? '' : ' → 할 일 없음'}`,
+          details: [],
+          badges: [],
+          unstable: children.reduce((n, d) => n + d.unstable, 0), // the case's `when` is counted on the branch step itself
+          ...(children.length ? { children } : {}),
+        };
+      });
+      // Details carry the cases too: views that show a step as one card (no nested children) still read them.
+      for (const c of out.children) out.details.push(`${c.sentence.replace(' → 할 일 없음', '')} → ${c.children?.map((d) => d.sentence).join(' → ') ?? '할 일 없음'}`);
+      if (o.otherwise === 'skip') out.details.push('맞는 화면이 없으면 건너뜀');
+      return `화면 분기: 먼저 보이는 화면에 따라 (경우 ${cases.length}개)`;
     }
     case 'ai':
       return `AI 지시: ${describeValue(o.instruction)}`;

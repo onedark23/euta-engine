@@ -30,6 +30,15 @@ steps:
 \`{ role: button, name: Save }\` · \`{ label: Email }\` · \`{ text: Export, exact: false }\` · \`{ placeholder: Search }\`
 · \`{ testId: submit }\` · \`{ css: "#email" }\` or just \`"#email"\` · add \`nth: 0\` (or -1 = last) when several match.
 
+Narrow a user-facing target instead of writing CSS (Playwright locator chaining / filter):
+\`\`\`yaml
+target: { role: button, name: OK, within: { role: dialog } }                  # within: look only inside that element
+target: { role: row, hasText: "\${vars.title}", has: { role: button, name: Delete } }   # hasText (substring) / has (a target inside)
+target: { role: tab, name: Fonts, selected: true }                           # state filter (role only): checked | selected | pressed | expanded
+\`\`\`
+Order: within → base → hasText → has → nth. Checks (expect / wait) written with CSS turn a page change into "could not check":
+validate_script returns them as \`warnings\`. Keep CSS only for elements without a role/name/text (and say why in a comment).
+
 ## Steps
 Common sibling options: timeout, input (browser|os), settle, name, optional, screenshot (bool), mask (targets).
 | step | args |
@@ -49,7 +58,8 @@ Common sibling options: timeout, input (browser|os), settle, name, optional, scr
 | measure | [screenshot, web-vitals, timing, visual] |
 | expectDownload | trigger (a step), name (glob), type (csv/pdf/..), minSize, maxSize, contains, csv: {minRows}, zip: {entries (glob, default all files), min, max} (no min/max = at least 1) |
 | visual | name, target?, threshold (0..1, default 0.01), fullPage |
-| group | name, steps |
+| group | name, steps, role? (top-level only: setup = preparation such as login/navigation/data, check = the TC's expected result) |
+| branch | cases: [{ when: {visible\|hidden: target} or {url}, steps }], otherwise: error (default) \| skip — waits up to the step timeout for the first matching case and runs only its steps. Use it for screens that may or may not appear (terms, popups, account picker) instead of optional + short timeout |
 | manual | "what a person checks", or {instruction, reason?} — never executed; recorded as skipped + manual ("수동 확인 필요"), run status unaffected. Use it for checks that need human judgement, OS-level actions, or info the TC does not give |
 
 ## expect conditions
@@ -65,6 +75,7 @@ Common sibling options: timeout, input (browser|os), settle, name, optional, scr
 - expect: { metric: { name: LCP, max: 2.5s } }   # LCP CLS INP FCP TTFB DOMInteractive DOMContentLoaded Load responseTime
 - expect: { responseTime: { max: 1s } }          # previous action → screen settled
 - expect: { enabled: { role: button, name: Save } }   # disabled: … (disabled attr / aria-disabled)
+- expect: { state: { target: { role: tab, name: Fonts }, selected: true } }   # checked | selected | pressed | expanded — a wrong state is a failed value (a state filter in the target would make it "not found")
 - expect: { attribute: { target: { testId: canvas }, name: aria-busy, equals: "false" } }   # equals | contains | matches; none = attribute exists
 - expect: { style: { target: { testId: canvas }, name: cursor, equals: crosshair, hover: true } }   # computed style (colors as rgb(...)); hover first for :hover styles
 \`\`\`

@@ -30,6 +30,7 @@ interface StepJson {
   screenshot?: string;
   reloads?: number;
   manual?: { instruction: string; reason?: string };
+  branch?: { case: number; when: string };
   children?: StepJson[];
 }
 
@@ -79,6 +80,12 @@ export function renderReport(run: Record<string, unknown>, events: readonly Euta
   const badge = (s: StepJson): string =>
     s.manual && !s.error ? '<span class="badge manual">수동 확인 필요</span>' : `<span class="badge ${esc(s.status)}">${esc(s.status)}</span>`;
 
+  // Top-level group roles from the script (18-2): "준비" / "확인" tag next to the group name.
+  const scriptSteps = ((run as { script?: { steps?: unknown[] } }).script?.steps ?? []) as { group?: { role?: string } }[];
+  const roleTag = (s: StepJson, child: boolean): string => {
+    const role = !child && s.action === 'group' ? scriptSteps[Number(s.stepId) - 1]?.group?.role : undefined;
+    return role === 'setup' ? ' <span class="badge skipped">준비</span>' : role === 'check' ? ' <span class="badge skipped">확인</span>' : '';
+  };
   const stepRows: string[] = [];
   const addRows = (list: StepJson[], child: boolean): void => {
     for (const s of list) {
@@ -87,7 +94,7 @@ export function renderReport(run: Record<string, unknown>, events: readonly Euta
         .map((x) => `<div class="exp ${x.passed ? 'ok' : 'no'}">${esc(x.condition)} — expected <code>${esc(x.expected)}</code>, actual <code>${esc(x.actual)}</code></div>`)
         .join('');
       stepRows.push(`<tr class="${child ? 'child' : ''}">
-<td>${esc(s.stepId)}</td><td><b>${esc(s.action)}</b>${s.name ? ` ${esc(s.name)}` : ''}${st?.target ? `<div class="mut"><code>${esc(st.target)}</code></div>` : ''}${s.optional ? ' <span class="mut">(optional)</span>' : ''}${s.reloads ? ` <span class="mut">(reloaded ${s.reloads}×)</span>` : ''}</td>
+<td>${esc(s.stepId)}</td><td><b>${esc(s.action)}</b>${s.name ? ` ${esc(s.name)}` : ''}${roleTag(s, child)}${s.branch ? ` <span class="mut">(분기: ${s.branch.case}번 — <code>${esc(s.branch.when)}</code>)</span>` : ''}${st?.target ? `<div class="mut"><code>${esc(st.target)}</code></div>` : ''}${s.optional ? ' <span class="mut">(optional)</span>' : ''}${s.reloads ? ` <span class="mut">(reloaded ${s.reloads}×)</span>` : ''}</td>
 <td>${badge(s)}</td><td class="num">${ms(s.durationMs)}</td>
 <td>${manualText(s)}${expects}${s.error ? `<pre>${esc(s.error)}</pre>` : ''}</td>
 <td>${s.screenshot ? `<a href="${href(s.screenshot)}"><img class="thumb" loading="lazy" src="${href(s.screenshot)}" alt="step ${esc(s.stepId)}"></a>` : ''}</td></tr>`);

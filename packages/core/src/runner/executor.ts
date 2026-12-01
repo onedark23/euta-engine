@@ -1,7 +1,7 @@
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { BrowserContext, Locator, Page } from 'playwright';
-import type { ActionName, ExpectArgs, ExpectDownloadArgs, ManualArgs, MeasureKind, SettleMode, Step, StepCommon, TargetSpec, WaitArgs } from '../dsl/types.js';
+import type { ActionName, BranchArgs, BranchWhen, ExpectArgs, ExpectDownloadArgs, ManualArgs, MeasureKind, SettleMode, StateKey, Step, StepCommon, TargetSpec, WaitArgs } from '../dsl/types.js';
 import { hostAllowed } from '../dsl/cloud.js';
 import { parseDuration, parseSize } from '../dsl/units.js';
 import { containsSecretRef } from '../dsl/refs.js';
@@ -94,6 +94,33 @@ function stepTarget(step: Step, action: ActionName): TargetSpec | undefined {
   if (args && typeof args === 'object' && 'target' in args) return (args as { target?: TargetSpec }).target;
   if (action === 'drag') return (args as { from: TargetSpec }).from;
   return undefined;
+}
+
+/** A branch case condition as text, e.g. `visible role=button name="확인"`. */
+function whenText(w: BranchWhen): string {
+  if ('visible' in w) return `visible ${describeTarget(w.visible)}`;
+  if ('hidden' in w) return `hidden ${describeTarget(w.hidden)}`;
+  return `url ${w.url}`;
+}
+
+/** Read element states (checked / selected / pressed / expanded) the way getByRole does: native property, else aria-*. */
+async function readStates(loc: Locator, keys: readonly StateKey[], timeout: number): Promise<Partial<Record<StateKey, boolean>>> {
+  return loc.evaluate(
+    (el, ks) => {
+      const aria = (n: string): boolean => el.getAttribute(`aria-${n}`) === 'true';
+      const out: Record<string, boolean> = {};
+      for (const k of ks) {
+        if (k === 'checked') {
+          const input = el as HTMLInputElement;
+          out[k] = el.tagName === 'INPUT' && (input.type === 'checkbox' || input.type === 'radio') ? input.checked : aria('checked');
+        } else if (k === 'selected') out[k] = el.tagName === 'OPTION' ? (el as HTMLOptionElement).selected : aria('selected');
+        else out[k] = aria(k);
+      }
+      return out;
+    },
+    keys as StateKey[],
+    { timeout },
+  );
 }
 
 /** What a `manual` step asks a person to check (as written: ${...} references are kept). */
@@ -217,7 +244,9 @@ export class StepExecutor {
     this.s.page.setDefaultNavigationTimeout(timeoutMs);
 
     try {
-      if (action === 'group') {
+      if (action === 'branch') {
+        await this.runBranch(raw, resolved, stepId, timeoutMs, result);
+      } else if (action === 'group') {
         result.children = await this.runGroup(raw, resolved, stepId);
         result.status = worstStatus(result.children.map((c) => c.status));
         if (result.status !== 'passed') {
@@ -251,7 +280,7 @@ export class StepExecutor {
     if (SETTLE_ACTIONS.has(action) || JUDGE_ACTIONS.has(action)) await this.domSnapshot(stepId, 'after', action);
 
     // measure (screenshot evidence)
-    if (action !== 'group') {
+    if (action !== 'group' && action !== 'branch') {
       const wantShot =
         common.screenshot === true ||
         (common.screenshot !== false &&
@@ -293,6 +322,55 @@ export class StepExecutor {
   private async runGroup(raw: Step, resolved: Step, stepId: string): Promise<StepResult[]> {
     const rawSteps = (raw as { group: { steps: Step[] } }).group.steps;
     const resSteps = (resolved as { group: { steps: Step[] } }).group.steps;
+    return this.runSequence(rawSteps, resSteps, stepId);
+  }
+
+  /**
+   * Screen branch (SPEC_스크립트-안정화 18-2): re-check each case's `when` in order until the step
+   * timeout and run only the first that matches; its steps get ids `N.k.m` (k = case number).
+   */
+  private async runBranch(raw: Step, resolved: Step, stepId: string, timeoutMs: number, result: StepResult): Promise<void> {
+    const rawCases = (raw as { branch: BranchArgs }).branch.cases;
+    const b = (resolved as { branch: BranchArgs }).branch;
+    const met = async (w: BranchWhen): Promise<boolean> => {
+      try {
+        if ('visible' in w) return (await this.loc(w.visible).filter({ visible: true }).count()) > 0;
+        if ('hidden' in w) return (await this.loc(w.hidden).filter({ visible: true }).count()) === 0;
+        return matchPattern(w.url, this.s.page.url());
+      } catch {
+        return false;
+      }
+    };
+    const p = await this.poll(
+      async () => {
+        for (let k = 0; k < b.cases.length; k++) if (await met(b.cases[k]!.when)) return k;
+        return -1;
+      },
+      (k) => k >= 0,
+      timeoutMs,
+    );
+    const k = p.value ?? -1;
+    if (k < 0) {
+      if (b.otherwise === 'skip') {
+        result.status = 'skipped';
+        result.error = `no case matched within ${timeoutMs}ms`;
+        return;
+      }
+      throw new ExpectationFailure(`branch: no case matched within ${timeoutMs}ms`);
+    }
+    result.branch = { case: k + 1, when: whenText(rawCases[k]!.when) };
+    this.s.bus.emit('log', { phase: 'progress', level: 'info', message: `branch: case ${k + 1} (${result.branch.when})`, stepId });
+    result.children = await this.runSequence(rawCases[k]!.steps, b.cases[k]!.steps, `${stepId}.${k + 1}`);
+    result.status = worstStatus(result.children.map((c) => c.status));
+    if (result.status !== 'passed') {
+      const failedChild = result.children.find((c) => c.status === 'failed' || c.status === 'error');
+      result.error = `step ${failedChild?.stepId ?? '?'} ${failedChild?.status ?? 'failed'}`;
+    }
+  }
+
+  /** Run steps in order with ids `<prefix>.1`, `<prefix>.2` …; after a failure the rest are skipped. */
+  private async runSequence(rawSteps: Step[], resSteps: Step[], prefix: string): Promise<StepResult[]> {
+    const stepId = prefix;
     const out: StepResult[] = [];
     let stop: string | undefined;
     for (let i = 0; i < resSteps.length; i++) {
@@ -488,6 +566,7 @@ export class StepExecutor {
       case 'ai':
         throw new Error('The "ai" step is not supported in phase 1 (reserved for expert mode, phase 2)');
       case 'group':
+      case 'branch':
       case 'manual':
         return;
     }
@@ -707,6 +786,14 @@ export class StepExecutor {
       const loc = this.loc(t);
       const p = await this.poll(async () => ((await loc.isEnabled({ timeout: short })) ? 'enabled' : 'disabled'), (v) => v === want, timeoutMs);
       check({ condition: `${want} ${describeTarget(t)}`, expected: want, actual: p.value ?? p.error ?? null, passed: p.passed });
+    }
+    if (e.state !== undefined) {
+      const st = e.state;
+      const keys = (['checked', 'selected', 'pressed', 'expanded'] as const).filter((k) => st[k] !== undefined);
+      const expected = Object.fromEntries(keys.map((k) => [k, st[k]]));
+      const loc = this.loc(st.target);
+      const p = await this.poll(() => readStates(loc, keys, short), (v) => keys.every((k) => v[k] === st[k]), timeoutMs);
+      check({ condition: `state ${describeTarget(st.target)}`, expected, actual: p.value ?? p.error ?? null, passed: p.passed });
     }
     if (e.attribute !== undefined) {
       const a = e.attribute;

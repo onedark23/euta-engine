@@ -95,7 +95,7 @@ describe('E2E: run verdict', () => {
     writeVerdict(hubRun.runDir, verdicts.hub1!);
     expect(existsSync(join(hubRun.runDir, VERDICT_FILE))).toBe(true);
     expect(readVerdict(hubRun.runDir)).toMatchObject({ verdict: 'blocked' });
-  });
+  }, 180_000); // ~30 sequential runs on two site versions: slow under a full parallel suite
 
   it('no DOM snapshots → failed · other (expect) / broken · execution (error); a validation error → broken · execution', async () => {
     site.setVersion(2);

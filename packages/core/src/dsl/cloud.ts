@@ -6,7 +6,7 @@ import { collectRefs } from './refs.js';
 import type { ValidationIssue } from './load.js';
 
 /** `${secrets.*}` may appear only here in cloud runs: a fill value or type text, at any group / trigger depth. */
-const SECRET_ALLOWED_PATH = /^steps\[\d+\](?:\.group\.steps\[\d+\]|\.expectDownload\.trigger)*\.(?:fill\.value|type\.text)$/;
+const SECRET_ALLOWED_PATH = /^steps\[\d+\](?:\.group\.steps\[\d+\]|\.branch\.cases\[\d+\]\.steps\[\d+\]|\.expectDownload\.trigger)*\.(?:fill\.value|type\.text)$/;
 
 /** Cloud: `input: os` anywhere (defaults, steps, group children, download triggers) is an issue. Pass the resolved script. */
 export function osInputIssues(script: { defaults?: { input?: unknown } | undefined; steps?: unknown[] | undefined }): ValidationIssue[] {
@@ -19,6 +19,13 @@ export function osInputIssues(script: { defaults?: { input?: unknown } | undefin
     if (s.input === 'os') issues.push({ path: `${path}.input`, message });
     const group = s.group as { steps?: unknown[] } | undefined;
     if (Array.isArray(group?.steps)) group.steps.forEach((c, i) => visit(c, `${path}.group.steps[${i}]`));
+    const cases = (s.branch as { cases?: unknown[] } | undefined)?.cases;
+    if (Array.isArray(cases)) {
+      cases.forEach((c, k) => {
+        const steps = (c as { steps?: unknown[] } | undefined)?.steps;
+        if (Array.isArray(steps)) steps.forEach((st, i) => visit(st, `${path}.branch.cases[${k}].steps[${i}]`));
+      });
+    }
     const trigger = (s.expectDownload as { trigger?: unknown } | undefined)?.trigger;
     if (trigger !== undefined) visit(trigger, `${path}.expectDownload.trigger`);
   };

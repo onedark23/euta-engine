@@ -26,6 +26,8 @@ export interface StepResult {
   reloads?: number;
   /** A `manual` step (status `skipped`, never executed): what a person has to check. */
   manual?: ManualCheck;
+  /** A `branch` step: the case that ran (1-based) and its condition as text. */
+  branch?: { case: number; when: string };
   children?: StepResult[];
 }
 
@@ -93,8 +95,8 @@ export function flattenSteps(steps: StepResult[]): StepResult[] {
 }
 
 export function summarize(steps: StepResult[]): RunSummary {
-  // Groups are containers; count the steps inside them.
-  const flat = flattenSteps(steps).filter((s) => s.action !== 'group');
+  // Groups and branches are containers; count the steps inside them.
+  const flat = flattenSteps(steps).filter((s) => s.action !== 'group' && s.action !== 'branch');
   return {
     total: flat.length,
     passed: flat.filter((s) => s.status === 'passed').length,

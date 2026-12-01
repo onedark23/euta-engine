@@ -125,6 +125,8 @@ export function needsOsInput(script: { defaults?: { input?: string } | undefined
     if (s.input === 'os') return true;
     const group = s.group as { steps?: unknown[] } | undefined;
     if (group?.steps?.some(visit)) return true;
+    const cases = (s.branch as { cases?: { steps?: unknown[] }[] } | undefined)?.cases;
+    if (Array.isArray(cases) && cases.some((c) => Array.isArray(c?.steps) && c.steps.some(visit))) return true;
     const trigger = (s.expectDownload as { trigger?: unknown } | undefined)?.trigger;
     return trigger !== undefined && visit(trigger);
   };

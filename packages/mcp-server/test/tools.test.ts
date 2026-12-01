@@ -50,6 +50,14 @@ describe('euta tool handlers (transport-neutral)', () => {
     expect(JSON.parse((r.content[0] as { text: string }).text)).toEqual({ valid: true, issues: [] });
   });
 
+  it('validate_script returns warnings for checks written with CSS (still valid)', async () => {
+    const validate = t.tools.find((x) => x.name === 'validate_script')!;
+    const yaml = 'version: 1\nname: w\nsteps:\n  - goto: "data:text/html,<p>a</p>"\n  - expect: { visible: ".a" }\n  - expect: { visible: { role: button, name: OK, within: { role: dialog } } }\n';
+    const out = JSON.parse(((await validate.handler({ yaml })).content[0] as { text: string }).text) as { valid: boolean; warnings?: { path: string; code: string }[] };
+    expect(out.valid).toBe(true);
+    expect(out.warnings?.map((w) => [w.path, w.code])).toEqual([['steps[1].expect.visible', 'structural-target']]);
+  });
+
   it('rejects invalid input as isError with issues (handler callable without a transport)', async () => {
     const validate = t.tools.find((x) => x.name === 'validate_script')!;
     const r = await validate.handler({ path: 42 });

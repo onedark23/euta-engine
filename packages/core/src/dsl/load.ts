@@ -104,6 +104,15 @@ export function validateStep(step: unknown, path: string): ValidationIssue[] {
   if (action === 'group' && args && Array.isArray(args.steps)) {
     args.steps.forEach((s, i) => issues.push(...validateStep(s, `${path}.group.steps[${i}]`)));
   }
+  if (action === 'group' && args && args.role !== undefined && !/^steps\[\d+\]$/.test(path)) {
+    issues.push({ path: `${path}.group.role`, message: 'group.role is only allowed on top-level groups' });
+  }
+  if (action === 'branch' && args && Array.isArray(args.cases)) {
+    args.cases.forEach((c, k) => {
+      const steps = (c as { steps?: unknown } | undefined)?.steps;
+      if (Array.isArray(steps)) steps.forEach((s, i) => issues.push(...validateStep(s, `${path}.branch.cases[${k}].steps[${i}]`)));
+    });
+  }
   if (action === 'expectDownload' && args && args.trigger !== undefined) {
     issues.push(...validateStep(args.trigger, `${path}.expectDownload.trigger`));
   }

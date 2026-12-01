@@ -17,6 +17,7 @@ import {
   runScript,
   ScriptValidationError,
   secretPlacementIssues,
+  structuralTargetWarnings,
   validateScript,
   type EventBus,
   type RunRecord,
@@ -254,15 +255,16 @@ export function createEutaToolHandlers(config: ServerConfig, opts: EutaToolsOpti
     define({
       name: 'validate_script',
       title: 'Validate a test script',
-      description: `Validate a euta YAML test script (schema, step vocabulary, undefined \${...} references) without running it. Give "path" or "yaml". Returns { valid, issues[] }. ${SECRETS_NOTE}`,
+      description: `Validate a euta YAML test script (schema, step vocabulary, undefined \${...} references) without running it. Give "path" or "yaml". Returns { valid, issues[], warnings[]? } — warnings (e.g. a check written with CSS) never make it invalid; fix them when you can. ${SECRETS_NOTE}`,
       inputShape: scriptInput,
       annotations: { readOnlyHint: true },
       async run(a) {
         const s = loadScript(a);
-        const parsed = config.restrictSecrets ? parseYaml(s.source) : undefined;
-        const placement = parsed && !parsed.issues.length ? secretPlacementIssues(parsed.value) : [];
+        const parsed = parseYaml(s.source);
+        const placement = config.restrictSecrets && !parsed.issues.length ? secretPlacementIssues(parsed.value) : [];
         const issues = [...s.envIssues, ...validateScript(s.source, inputsFor(a)), ...placement];
-        return [text({ valid: issues.length === 0, issues })];
+        const warnings = parsed.issues.length ? [] : structuralTargetWarnings(parsed.value);
+        return [text({ valid: issues.length === 0, issues, ...(warnings.length ? { warnings } : {}) })];
       },
     }),
   );

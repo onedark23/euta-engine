@@ -200,6 +200,50 @@ const modalPage = (v: number): string =>
     `document.getElementById('open').addEventListener('click', () => { document.querySelector('.modal').hidden = false; });`,
   );
 
+/**
+ * /conditions (18-2 target conditions): the same user-facing content in two page structures. v2 changes every
+ * wrapper and class (CSS targets break) but keeps roles and names, and starts with the other tab selected.
+ */
+const conditionsPage = (v: number): string =>
+  page(
+    '조건 - Fixture SaaS',
+    v === 1
+      ? `<header class="top"><button class="ok">확인</button></header>
+<h1>조건</h1>
+<div role="dialog" aria-label="에셋 관리" class="modal"><div class="tabs" role="tablist"><button role="tab" aria-selected="true">폰트</button><button role="tab" aria-selected="false">이미지</button></div><button class="ok">확인</button></div>
+<table class="list"><tbody><tr><td>상품 A</td><td><button class="del">삭제</button></td></tr><tr><td>상품 B</td><td><button class="del">삭제</button></td></tr></tbody></table>
+<label class="opt"><input type="checkbox" id="notify"> 알림 받기</label><button aria-pressed="false" class="bold">굵게</button>`
+      : `<div class="app-shell"><section class="hdr"><div class="bar"><button class="btn-primary">확인</button></div></section>
+<main><h1>조건</h1>
+<section role="dialog" aria-label="에셋 관리" class="sheet"><div class="body"><nav role="tablist" class="seg"><span role="tab" tabindex="0" aria-selected="false">폰트</span><span role="tab" tabindex="0" aria-selected="true">이미지</span></nav></div><footer><button class="btn-primary">확인</button></footer></section>
+<ul class="cards"><li role="row"><span>상품 A</span> <button class="icon-del">삭제</button></li><li role="row"><span>상품 B</span> <button class="icon-del">삭제</button></li></ul>
+<div class="opts"><label><input type="checkbox" id="notify"> 알림 받기</label><button aria-pressed="false">굵게</button></div></main></div>`,
+  ).replace(
+    '<body>',
+    '<body><p data-testid="status"></p>',
+  ).replace(
+    '</body>',
+    `<script>
+const say = (t) => { document.querySelector('[data-testid=status]').textContent = t; };
+document.querySelectorAll('[role=dialog] button:not([role=tab])').forEach((b) => b.addEventListener('click', () => say('대화상자 확인')));
+document.querySelectorAll('header button, .hdr button').forEach((b) => b.addEventListener('click', () => say('머리글 확인')));
+document.querySelectorAll('[role=tab]').forEach((t) => t.addEventListener('click', () => { document.querySelectorAll('[role=tab]').forEach((x) => x.setAttribute('aria-selected', String(x === t))); }));
+document.querySelectorAll('tr, li[role=row]').forEach((r) => r.querySelector('button').addEventListener('click', () => say(r.firstElementChild.textContent + ' 삭제됨')));
+document.querySelectorAll('[aria-pressed]').forEach((b) => b.addEventListener('click', () => b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'))));
+</script></body>`,
+  );
+
+/** /start: v1 shows a terms dialog shortly after load (accept → home), v2 goes straight to home (no terms). */
+const startPage = (v: number): string =>
+  page(
+    '시작 - Fixture SaaS',
+    `<div id="terms" role="dialog" aria-label="약관" hidden><p>약관에 동의해 주세요</p><button id="agree">모두 동의</button></div><div id="home" ${v === 1 ? 'hidden' : ''}><h1>홈</h1></div>`,
+    v === 1
+      ? `setTimeout(() => { document.getElementById('terms').hidden = false; }, 400);
+document.getElementById('agree').addEventListener('click', () => { document.getElementById('terms').hidden = true; document.getElementById('home').hidden = false; });`
+      : '',
+  );
+
 /** /hub: a shared entry step (menu button). v2 renames the button. */
 const hubPage = (v: number): string =>
   page('허브 - Fixture SaaS', `<h1>허브</h1><nav aria-label="주 메뉴"><a class="btn" role="button" href="/catalog">${v === 1 ? '카탈로그 열기' : '카탈로그 보기'}</a></nav>`);
@@ -327,6 +371,8 @@ document.getElementById('t').addEventListener('touchstart', () => { r.textConten
     if (path === '/spa') return send(res, 200, spaPage(version));
     if (path === '/hash') return send(res, 200, hashPage(version));
     if (path === '/modal') return send(res, 200, modalPage(version));
+    if (path === '/conditions') return send(res, 200, conditionsPage(version));
+    if (path === '/start') return send(res, 200, startPage(version));
     if (path === '/catalog') return send(res, 200, catalogPage(version));
     if (path === '/selectors') return send(res, 200, selectorsPage());
     if (path === '/selectors.css') return send(res, 200, SELECTORS_CSS, { 'content-type': 'text/css; charset=utf-8' });

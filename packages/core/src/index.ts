@@ -19,6 +19,7 @@ export {
   type PrepareResult,
 } from './dsl/load.js';
 export { scriptHash } from './dsl/hash.js';
+export { structuralTargetWarnings, type ScriptWarning } from './dsl/warnings.js';
 export { osInputIssues, secretPlacementIssues, secretNamesOf, hostAllowed, normalizeDomains } from './dsl/cloud.js';
 export {
   cloudPrecheck,

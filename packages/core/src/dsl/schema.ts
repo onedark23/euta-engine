@@ -23,6 +23,7 @@ export const ACTIONS = [
   'expectDownload',
   'visual',
   'group',
+  'branch',
   'ai',
   'manual',
 ] as const satisfies readonly ActionName[];
@@ -41,6 +42,8 @@ const sizeSchema = z
 const stringOrNumber = z.union([z.string(), z.number()]);
 
 const LOCATOR_KEYS = ['role', 'label', 'text', 'placeholder', 'testId', 'css'] as const;
+/** Element state keys: a target filter (with role, like getByRole options) and the expect.state check. */
+export const STATE_KEYS = ['checked', 'selected', 'pressed', 'expanded'] as const;
 
 export const targetObjectSchema = z
   .strictObject({
@@ -53,6 +56,17 @@ export const targetObjectSchema = z
     css: z.string().optional().describe('CSS selector (last resort)'),
     exact: z.boolean().optional(),
     nth: z.number().int().optional().describe('Pick the n-th match (0-based, -1 = last)'),
+    get within() {
+      return targetSchema.optional().describe('Look only inside this element (scope), e.g. { role: dialog }');
+    },
+    hasText: z.string().min(1).optional().describe('Keep only elements containing this text somewhere inside (substring, case-insensitive)'),
+    get has() {
+      return targetSchema.optional().describe('Keep only elements containing this element');
+    },
+    checked: z.boolean().optional().describe('State filter (with role)'),
+    selected: z.boolean().optional().describe('State filter (with role)'),
+    pressed: z.boolean().optional().describe('State filter (with role)'),
+    expanded: z.boolean().optional().describe('State filter (with role)'),
   })
   .superRefine((t, ctx) => {
     const kinds = LOCATOR_KEYS.filter((k) => t[k] !== undefined);
@@ -65,11 +79,19 @@ export const targetObjectSchema = z
     if (t.name !== undefined && t.role === undefined) {
       ctx.addIssue({ code: 'custom', message: 'target.name is only valid together with target.role', path: ['name'] });
     }
+    for (const k of STATE_KEYS) {
+      if (t[k] !== undefined && t.role === undefined) {
+        ctx.addIssue({ code: 'custom', message: `target.${k} is only valid together with target.role`, path: [k] });
+      }
+    }
   });
 
-export const targetSchema = z
+export const targetSchema: z.ZodType = z
   .union([z.string().min(1).describe('CSS selector shorthand'), targetObjectSchema])
-  .meta({ id: 'Target', description: 'Element target: role+name, label, text, placeholder, testId, css (or a CSS string)' });
+  .meta({
+    id: 'Target',
+    description: 'Element target: role+name, label, text, placeholder, testId, css (or a CSS string); optional within, hasText, has, state (with role), nth',
+  });
 
 const targetArgs = z.strictObject({ target: targetSchema });
 
@@ -151,10 +173,30 @@ const expectSchema = z
       })
       .optional()
       .describe('Computed style value (getComputedStyle)'),
+    state: z
+      .strictObject({
+        target: targetSchema,
+        checked: z.boolean().optional(),
+        selected: z.boolean().optional(),
+        pressed: z.boolean().optional(),
+        expanded: z.boolean().optional(),
+      })
+      .refine((s) => STATE_KEYS.some((k) => s[k] !== undefined), { message: 'state needs at least one of checked, selected, pressed, expanded' })
+      .optional()
+      .describe('Element state: checked (checkbox/radio or aria-checked), selected (option or aria-selected), aria-pressed, aria-expanded'),
   })
   .refine((e) => Object.values(e).some((v) => v !== undefined), { message: 'expect needs at least one condition' });
 
 const measureKind = z.enum(['screenshot', 'web-vitals', 'timing', 'visual']);
+
+const groupRole = z
+  .enum(['setup', 'check'])
+  .optional()
+  .describe('Top-level groups only: setup (preparation — a failure blocks the check) or check (the expected result)');
+const branchWhenSchema = z
+  .union([z.strictObject({ visible: targetSchema }), z.strictObject({ hidden: targetSchema }), z.strictObject({ url: z.string() })])
+  .describe('Same conditions as wait.for: visible, hidden or url');
+const branchOtherwise = z.enum(['error', 'skip']).optional().describe('No case matched within the step timeout: error (default) or skip');
 
 // Args schemas per action. `group` and `expectDownload.trigger` recurse into steps (lazy).
 export const actionArgSchemas: Record<ActionName, z.ZodType> = {
@@ -241,6 +283,22 @@ export const actionArgSchemas: Record<ActionName, z.ZodType> = {
     get steps() {
       return z.array(z.lazy(() => stepUnionSchema)).min(1);
     },
+    role: groupRole,
+  }),
+  branch: z.strictObject({
+    get cases() {
+      return z
+        .array(
+          z.strictObject({
+            when: branchWhenSchema,
+            get steps() {
+              return z.array(z.lazy(() => stepUnionSchema));
+            },
+          }),
+        )
+        .min(1);
+    },
+    otherwise: branchOtherwise,
   }),
   ai: z.strictObject({ instruction: z.string() }).describe('Reserved for phase 2 (not supported in phase 1)'),
   manual: z
@@ -274,7 +332,11 @@ function namedMember(action: ActionName): z.ZodType {
  * recurse into them itself and report precise paths.
  */
 export const shallowMemberSchemas: Partial<Record<ActionName, z.ZodType>> = {
-  group: stepMember('group', z.strictObject({ name: z.string().min(1), steps: z.array(z.unknown()).min(1) })),
+  group: stepMember('group', z.strictObject({ name: z.string().min(1), steps: z.array(z.unknown()).min(1), role: groupRole })),
+  branch: stepMember(
+    'branch',
+    z.strictObject({ cases: z.array(z.strictObject({ when: branchWhenSchema, steps: z.array(z.unknown()) })).min(1), otherwise: branchOtherwise }),
+  ),
   expectDownload: stepMember(
     'expectDownload',
     (actionArgSchemas.expectDownload as z.ZodObject).extend({ trigger: z.unknown().optional() }),

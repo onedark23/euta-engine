@@ -59,6 +59,8 @@ function canonStep(step: unknown): unknown {
   for (const [k, v] of Object.entries(step)) {
     if (k === 'name' || k === 'timeout') continue;
     if (k === 'group' && isObj(v)) out.group = { steps: Array.isArray(v.steps) ? v.steps.map(canonStep) : v.steps };
+    else if (k === 'branch' && isObj(v) && Array.isArray(v.cases))
+      out.branch = { ...v, cases: v.cases.map((c) => (isObj(c) && Array.isArray(c.steps) ? { ...c, steps: c.steps.map(canonStep) } : c)) };
     else if (k === 'expectDownload' && isObj(v) && v.trigger !== undefined) out.expectDownload = { ...v, trigger: canonStep(v.trigger) };
     else out[k] = v;
   }
@@ -81,9 +83,10 @@ export function setupGroupKeys(scripts: unknown[], k = 3): Set<string> {
   return new Set([...count].filter(([, n]) => n >= k).map(([key]) => key));
 }
 
-/** A target that relies on page structure (CSS / XPath) rather than what users see. */
+/** A target that relies on page structure (CSS / XPath) rather than what users see — itself, or its `within` / `has`. */
 export function isStructuralTarget(t: TargetSpec): boolean {
-  return typeof t === 'string' || t.css !== undefined;
+  if (typeof t === 'string' || t.css !== undefined) return true;
+  return (t.within !== undefined && isStructuralTarget(t.within)) || (t.has !== undefined && isStructuralTarget(t.has));
 }
 
 const norm = (s: string): string => s.normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -127,12 +130,26 @@ function failingStep(steps: StepNode[] | undefined): StepNode | undefined {
 function rawAt(doc: RunJson['script'], stepId: string): { raw?: unknown; top?: unknown } {
   let steps: unknown[] | undefined = doc?.steps;
   let raw: unknown, top: unknown;
-  stepId.split('.').forEach((p, i) => {
-    raw = steps?.[Number(p) - 1];
+  const parts = stepId.split('.');
+  for (let i = 0; i < parts.length; i++) {
+    raw = steps?.[Number(parts[i]) - 1];
     if (i === 0) top = raw;
-    steps = isObj(raw) && isObj(raw.group) ? (raw.group.steps as unknown[]) : isObj(raw) && isObj(raw.expectDownload) && raw.expectDownload.trigger ? [raw.expectDownload.trigger] : undefined;
-  });
+    if (isObj(raw) && isObj(raw.branch) && Array.isArray(raw.branch.cases) && i + 1 < parts.length) {
+      // A branch's children are `N.k.m`: k picks the case.
+      const c = raw.branch.cases[Number(parts[++i]) - 1];
+      steps = isObj(c) && Array.isArray(c.steps) ? c.steps : undefined;
+      continue;
+    }
+    steps = childSteps(raw);
+  }
   return { raw, top };
+}
+
+function childSteps(raw: unknown): unknown[] | undefined {
+  if (!isObj(raw)) return undefined;
+  if (isObj(raw.group)) return raw.group.steps as unknown[];
+  if (isObj(raw.expectDownload) && raw.expectDownload.trigger) return [raw.expectDownload.trigger];
+  return undefined;
 }
 
 const isAction = (u: TargetUse): boolean => !u.startsWith('expect.') && !u.startsWith('wait.');
@@ -159,7 +176,9 @@ export async function judgeRun(runDir: string, opts: JudgeOptions = {}): Promise
 
   const topId = f.stepId.split('.')[0]!;
   const key = top !== undefined ? groupKey(top) : '';
-  if (opts.preconditionScript || (top !== undefined && opts.setupGroups?.has(key))) {
+  // An explicit group role (18-2) comes before the inference: setup → blocked, check → judged as a check.
+  const groupRole = isObj(top) && isObj(top.group) ? top.group.role : undefined;
+  if (opts.preconditionScript || groupRole === 'setup' || (groupRole !== 'check' && top !== undefined && opts.setupGroups?.has(key))) {
     const name = isObj(top) && isObj(top.group) && typeof top.group.name === 'string' ? top.group.name : top !== undefined ? stepText(describeStep(top)) : topId;
     const v: RunVerdict = { ...base, verdict: 'blocked', blockedBy: { stepId: topId, name, key } };
     if (evidence !== 'timeout' && evidence.target) v.target = evidence.target;
@@ -197,6 +216,7 @@ interface Evidence { none?: boolean; target?: RunVerdict['target']; candidates?:
 
 async function targetEvidence(runDir: string, run: RunJson, f: StepNode, raw: unknown, opts: JudgeOptions): Promise<Evidence> {
   if (raw === undefined) return { note: 'step not in the script' };
+  if (isObj(raw) && raw.branch !== undefined) return { none: true }; // no case matched — no single target to look at
   const items = collectTargets([raw]);
   if (!items.length) return { none: true };
   const it = items[0]!;

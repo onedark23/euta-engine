@@ -21,7 +21,7 @@ export type TargetUse =
   | 'click' | 'dblclick' | 'hover' | 'tap' | 'fill' | 'type' | 'press' | 'select' | 'check' | 'uncheck' | 'upload' | 'scroll'
   | 'drag.from' | 'drag.to'
   | 'expect.visible' | 'expect.hidden' | 'expect.text' | 'expect.count'
-  | 'expect.enabled' | 'expect.disabled' | 'expect.attribute' | 'expect.style'
+  | 'expect.enabled' | 'expect.disabled' | 'expect.attribute' | 'expect.style' | 'expect.state'
   | 'wait.visible' | 'wait.hidden';
 
 export interface TargetCandidate {
@@ -90,6 +90,12 @@ export function collectTargets(steps: unknown, prefix = ''): TargetItem[] {
     };
     if (isObj(s.group)) out.push(...collectTargets(s.group.steps, `${stepId}.`));
     if (isObj(s.expectDownload) && isObj(s.expectDownload.trigger)) out.push(...collectTargets([s.expectDownload.trigger], `${stepId}.`));
+    // Branch case steps run as `N.k.m`. The cases' `when` targets are not checked: an unchosen case's screen is absent by design.
+    if (isObj(s.branch) && Array.isArray(s.branch.cases)) {
+      s.branch.cases.forEach((c, k) => {
+        if (isObj(c)) out.push(...collectTargets(c.steps, `${stepId}.${k + 1}.`));
+      });
+    }
     for (const a of ACTION_USES) if (isObj(s[a])) push(a, (s[a] as Record<string, unknown>).target);
     if (isObj(s.drag)) {
       push('drag.from', s.drag.from);
@@ -105,6 +111,7 @@ export function collectTargets(steps: unknown, prefix = ''): TargetItem[] {
       push('expect.disabled', e.disabled);
       if (isObj(e.attribute)) push('expect.attribute', e.attribute.target);
       if (isObj(e.style)) push('expect.style', e.style.target);
+      if (isObj(e.state)) push('expect.state', e.state.target);
     }
     if (isObj(s.wait) && isObj(s.wait.for)) {
       push('wait.visible', s.wait.for.visible);
@@ -237,6 +244,12 @@ function runStepInfo(run: RunJson): Map<string, StepInfo> {
       map.set(s.stepId, { status: s.status, ...(raw !== undefined ? { raw } : {}) });
       const rawObj = isObj(raw) ? raw : undefined;
       const childRaws = isObj(rawObj?.group) ? (rawObj.group.steps as unknown[] | undefined) : isObj(rawObj?.expectDownload) && rawObj.expectDownload.trigger ? [rawObj.expectDownload.trigger] : undefined;
+      const chosen = (s as { branch?: { case?: number } }).branch?.case;
+      if (isObj(rawObj?.branch) && Array.isArray(rawObj.branch.cases) && chosen) {
+        const c = rawObj.branch.cases[chosen - 1];
+        walk(s.children, isObj(c) && Array.isArray(c.steps) ? c.steps : undefined);
+        return;
+      }
       walk(s.children, childRaws);
     });
   };
@@ -256,6 +269,7 @@ export function verdictOf(use: TargetUse, count: number, passed: boolean, args: 
     case 'expect.disabled':
     case 'expect.attribute':
     case 'expect.style':
+    case 'expect.state':
       // Read from exactly one element (strict), like an action.
       return count === 0 ? (passed ? 'dynamic' : 'missing') : count > 1 ? 'ambiguous' : 'ok';
     case 'expect.count': {

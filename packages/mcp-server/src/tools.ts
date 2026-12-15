@@ -39,6 +39,26 @@ const IMAGE_EXT: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/
 const DEFAULT_MAX_BYTES = 64_000;
 /** check_script_targets: max target results returned. */
 const MAX_TARGET_RESULTS = 150;
+/** get_run verdict: max wait for a judge, and finished-run verdicts kept per server (a finished run's verdict does not change). */
+const VERDICT_TIMEOUT_MS = 30_000;
+const VERDICT_CACHE_MAX = 500;
+
+/** The promise's value, or undefined when it rejects or takes longer than ms. */
+function within<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return new Promise((res) => {
+    const t = setTimeout(() => res(undefined), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        res(v);
+      },
+      () => {
+        clearTimeout(t);
+        res(undefined);
+      },
+    );
+  });
+}
 
 export const SECRETS_NOTE =
   'Secrets: reference them as ${secrets.NAME}; values are resolved only on the server (EUTA_SECRETS_FILE / --secrets, then same-name env vars) and are masked as *** in every output. Never ask the user for secret values or put them in scripts.';
@@ -216,11 +236,22 @@ export function createEutaToolHandlers(config: ServerConfig, opts: EutaToolsOpti
    * Verdict of a finished run (ADR-051): verdict.json when the caller (the desktop app) already judged it, else the
    * caller's judge (project context), else judgeRun here without context (not written). Any failure leaves it out.
    */
+  const verdictCache = new Map<string, VerdictSummary>();
   const runVerdict = async (runDir: string): Promise<VerdictSummary | undefined> => {
     try {
+      // verdict.json (written by the app with its project context) always wins and is a cheap read.
+      const saved = readVerdict(runDir);
+      if (saved) return verdictSummary(saved);
+      const key = resolve(runDir);
+      if (verdictCache.has(key)) return verdictCache.get(key);
       const env = Object.fromEntries(Object.entries(config.env).filter((e): e is [string, string] => typeof e[1] === 'string'));
-      const v = readVerdict(runDir) ?? (opts.judge ? await opts.judge(runDir).catch(() => undefined) : undefined) ?? (await judgeRun(runDir, { env }));
-      return verdictSummary(v);
+      // judgeRun may start a browser to read DOM snapshots: cap the wait (the judge keeps running; get_run does not).
+      const v = (opts.judge ? await within(opts.judge(runDir), VERDICT_TIMEOUT_MS) : undefined) ?? (await within(judgeRun(runDir, { env }), VERDICT_TIMEOUT_MS));
+      if (!v) return undefined;
+      const s = verdictSummary(v);
+      if (verdictCache.size >= VERDICT_CACHE_MAX) verdictCache.delete(verdictCache.keys().next().value!);
+      verdictCache.set(key, s);
+      return s;
     } catch {
       return undefined;
     }

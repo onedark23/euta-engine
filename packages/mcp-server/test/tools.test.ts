@@ -150,6 +150,13 @@ describe('euta tool handlers (transport-neutral)', () => {
     const ctxRun = json<Got>(await withJudge.tools.find((x) => x.name === 'get_run')!.handler({ runId: bad.runId }));
     expect(ctxRun.verdict).toEqual({ verdict: 'blocked', stepId: '2', blockedBy: { stepId: '2', name: '공통 준비' } });
     expect(seen).toEqual([bad.runDir]);
+    // A finished run is judged once per server: the second get_run reuses it.
+    await withJudge.tools.find((x) => x.name === 'get_run')!.handler({ runId: bad.runId });
+    expect(seen).toEqual([bad.runDir]);
+    // A judge that fails leaves get_run without a verdict instead of failing it (judgeRun is the fallback).
+    const failing = createEutaToolHandlers(config(join(root, 'verdict-runs')), { workDir: work, judge: async () => { throw new Error('no browser'); } });
+    const failRun = json<Got>(await failing.tools.find((x) => x.name === 'get_run')!.handler({ runId: bad.runId }));
+    expect(failRun.status).toBe(badRun.status);
 
     // A verdict the app already judged with its project context wins (here: the step is a shared setup step).
     writeVerdict(bad.runDir, { verdict: 'blocked', stepId: '2', blockedBy: { stepId: '2', name: '준비', key: '[]' }, judgedAt: new Date().toISOString() });

@@ -153,8 +153,9 @@ describe('euta MCP server over stdio', () => {
     const runs = await mcp.json<{ id: string; shortId: string }[]>('list_runs', { limit: 5, status: 'passed' });
     expect(runs.map((x) => x.id)).toContain(run.runId);
 
-    const detail = await mcp.json<{ runId: string; steps: unknown[]; expects: { passed: boolean }[]; artifacts: { path: string }[]; consoleErrors: unknown[] }>('get_run', { runId: run.shortId });
+    const detail = await mcp.json<{ runId: string; verdict?: { verdict: string }; steps: unknown[]; expects: { passed: boolean }[]; artifacts: { path: string }[]; consoleErrors: unknown[] }>('get_run', { runId: run.shortId });
     expect(detail.runId).toBe(run.runId);
+    expect(detail.verdict).toEqual({ verdict: 'passed' });
     expect(detail.expects.length).toBeGreaterThan(5);
     expect(detail.expects.every((e) => e.passed)).toBe(true);
     const files = detail.artifacts.map((a) => a.path);
@@ -229,8 +230,9 @@ describe('euta MCP server over stdio', () => {
       expect(snap2.content[0]?.text).toMatch(/dashboard/);
       expect(snap2.content[0]?.text).toContain('환영합니다, ***'); // the page shows the email; masked
 
-      const live = await mcp.json<{ status: string; summary: { total: number } }>('get_run', { runId: sid });
+      const live = await mcp.json<{ status: string; verdict?: unknown; summary: { total: number } }>('get_run', { runId: sid });
       expect(live.status).toBe('running');
+      expect(live.verdict).toBeUndefined(); // judged only once the run has finished
       expect(live.summary.total).toBe(6);
       const liveShot = await mcp.call('get_screenshot', { runId: sid, stepId: '4' });
       expect(isPng(liveShot.content[1]?.data)).toBe(true);

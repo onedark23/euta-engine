@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { writeVerdict } from '@euta/core';
 import { createEutaToolHandlers, isInside, text } from '../src/tools.js';
 import { loadConfig, type ServerConfig } from '../src/config.js';
 import { overview } from '../src/summary.js';
@@ -116,6 +117,34 @@ describe('euta tool handlers (transport-neutral)', () => {
     expect(f.status).toBe('error');
     expect(JSON.stringify(f)).toMatch(/secret input blocked/);
     expect(JSON.stringify(f)).not.toContain(SECRET);
+  }, 120_000);
+
+  it('get_run carries the verdict of a finished run: judged here, or the verdict.json the app wrote (compact)', async () => {
+    const h = createEutaToolHandlers(config(join(root, 'verdict-runs')), { workDir: work });
+    const tool = (n: string) => h.tools.find((x) => x.name === n)!;
+    const json = <T,>(r: Awaited<ReturnType<(typeof h.tools)[number]['handler']>>): T => JSON.parse((r.content[0] as { text: string }).text) as T;
+    const page = `"data:text/html;charset=utf-8,${encodeURIComponent('<h1>목록</h1><button>임시 저장</button>')}"`;
+    const script = (name: string, step: string) => `version: 1\nname: ${name}\nrecord: { video: false, har: false, trace: false }\ndefaults: { timeout: 1500ms }\nsteps:\n  - goto: ${page}\n  - ${step}\n`;
+    type Got = { status: string; verdict?: { verdict: string; reason?: string; stepId?: string; step?: string; target?: { kind: string }; candidates?: { name?: string }[]; judgedAt?: string } };
+
+    const ok = json<{ runId: string; status: string }>(await tool('run_script').handler({ yaml: script('v-ok', 'expect: { visible: { role: heading, name: 목록 } }') }));
+    expect(ok.status).toBe('passed');
+    const okRun = json<Got>(await tool('get_run').handler({ runId: ok.runId }));
+    expect(okRun.verdict).toEqual({ verdict: 'passed' });
+    expect(Object.keys(okRun).slice(0, 6)).toEqual(['runId', 'shortId', 'kind', 'name', 'status', 'verdict']);
+
+    const bad = json<{ runId: string; runDir: string; status: string }>(await tool('run_script').handler({ yaml: script('v-wording', 'click: { target: { role: button, name: 임시저장, exact: true } }') }));
+    expect(bad.status).not.toBe('passed');
+    const badRun = json<Got>(await tool('get_run').handler({ runId: bad.runId }));
+    expect(badRun.verdict).toMatchObject({ verdict: 'failed', reason: 'wording', stepId: '2', target: { kind: 'user' } });
+    expect(badRun.verdict?.candidates?.[0]?.name).toBe('임시 저장');
+    expect(badRun.verdict?.candidates?.length).toBeLessThanOrEqual(3);
+    expect(badRun.verdict?.judgedAt).toBeUndefined();
+
+    // A verdict the app already judged with its project context wins (here: the step is a shared setup step).
+    writeVerdict(bad.runDir, { verdict: 'blocked', stepId: '2', blockedBy: { stepId: '2', name: '준비', key: '[]' }, judgedAt: new Date().toISOString() });
+    const appRun = json<Got & { verdict: { blockedBy?: unknown } }>(await tool('get_run').handler({ runId: bad.runId }));
+    expect(appRun.verdict).toEqual({ verdict: 'blocked', stepId: '2', blockedBy: { stepId: '2', name: '준비' } });
   }, 120_000);
 
   it('loadConfig: EUTA_RESTRICT_SECRETS / EUTA_ALLOWED_DOMAINS (or flags), hidden from ${env.*}', () => {

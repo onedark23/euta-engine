@@ -1,9 +1,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import { flattenSteps, RUN_FILES, summarize, type EutaEvent, type ExpectResult, type MetricEntry, type RunRecord, type RunResult, type StepResult } from '@euta/core';
+import { flattenSteps, RUN_FILES, summarize, type EutaEvent, type ExpectResult, type MetricEntry, type RunRecord, type RunResult, type RunVerdict, type StepResult, type TargetCandidate, type TargetSpec } from '@euta/core';
 
 const MAX_ERROR = 1000;
 const MAX_LIST = 30;
+/** Similar elements kept in a verdict (the closest first). */
+const MAX_VERDICT_CANDIDATES = 3;
 
 export interface StepSummary {
   stepId: string;
@@ -197,5 +199,35 @@ export function runDetail(rec: RunRecord, liveSteps?: StepResult[]): RunDetail {
     consoleErrors: consoleErrors.slice(0, MAX_LIST),
     networkFailures: networkFailures.slice(0, MAX_LIST),
     artifacts: collapseDom(listArtifacts(rec.dir)),
+  };
+}
+
+/**
+ * What a finished run's failure means (ADR-051 verdict), compact for get_run: the failing step is already in
+ * failures[], so no error text; at most MAX_VERDICT_CANDIDATES similar elements; no internal keys or timestamps.
+ */
+export interface VerdictSummary {
+  verdict: RunVerdict['verdict'];
+  reason?: NonNullable<RunVerdict['reason']>;
+  stepId?: string;
+  step?: string;
+  blockedBy?: { stepId: string; name: string };
+  target?: { spec: TargetSpec; kind: 'user' | 'structure'; count?: number };
+  candidates?: TargetCandidate[];
+  firstCheck?: true;
+  note?: string;
+}
+
+export function verdictSummary(v: RunVerdict): VerdictSummary {
+  return {
+    verdict: v.verdict,
+    ...(v.reason ? { reason: v.reason } : {}),
+    ...(v.stepId ? { stepId: v.stepId } : {}),
+    ...(v.step ? { step: v.step } : {}),
+    ...(v.blockedBy ? { blockedBy: { stepId: v.blockedBy.stepId, name: v.blockedBy.name } } : {}),
+    ...(v.target ? { target: v.target } : {}),
+    ...(v.candidates?.length ? { candidates: v.candidates.slice(0, MAX_VERDICT_CANDIDATES) } : {}),
+    ...(v.firstCheck ? { firstCheck: true as const } : {}),
+    ...(v.note ? { note: v.note } : {}),
   };
 }

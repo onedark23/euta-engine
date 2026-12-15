@@ -12,7 +12,9 @@ import {
   pageMap,
   flattenSteps,
   getJsonSchema,
+  judgeRun,
   parseYaml,
+  readVerdict,
   RunIndex,
   runScript,
   ScriptValidationError,
@@ -29,7 +31,7 @@ import {
 import { SecretGuard, type ServerConfig, type StepImagePolicy } from './config.js';
 import { SessionManager } from './sessions.js';
 import { osInputOption } from './os-input.js';
-import { listArtifacts, overview, runDetail, shortIdOf } from './summary.js';
+import { listArtifacts, overview, runDetail, shortIdOf, verdictSummary, type VerdictSummary } from './summary.js';
 
 const TEXT_EXT = new Set(['.txt', '.csv', '.tsv', '.json', '.jsonl', '.log', '.md', '.xml', '.yaml', '.yml', '.html', '.htm', '.har']);
 const IMAGE_EXT: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' };
@@ -204,6 +206,19 @@ export function createEutaToolHandlers(config: ServerConfig, opts: EutaToolsOpti
     return { source, ...(path ? { path } : {}), envIssues };
   };
 
+  /**
+   * Verdict of a finished run (ADR-051): verdict.json when the caller (the desktop app) already judged it with
+   * its project context, else judged here without that context. Never written; any failure leaves it out.
+   */
+  const runVerdict = async (runDir: string): Promise<VerdictSummary | undefined> => {
+    try {
+      const env = Object.fromEntries(Object.entries(config.env).filter((e): e is [string, string] => typeof e[1] === 'string'));
+      return verdictSummary(readVerdict(runDir) ?? (await judgeRun(runDir, { env })));
+    } catch {
+      return undefined;
+    }
+  };
+
   const findRecord = (id: string): RunRecord => {
     const rec = RunIndex.with(config.runsDir, (idx) => idx.findRun(id));
     if (!rec) throw new ToolError(`run not found (or ambiguous): "${id}" in ${config.runsDir} — use list_runs`);
@@ -340,13 +355,15 @@ export function createEutaToolHandlers(config: ServerConfig, opts: EutaToolsOpti
       name: 'get_run',
       title: 'Get run details',
       description:
-        'Details of one run: summary, steps[], failures[], expects[] (condition/expected/actual/passed), consoleErrors[], networkFailures[], metrics[], artifacts[] (paths relative to runDir, for get_screenshot/get_artifact), reportPath.',
+        'Details of one run: summary, verdict (finished runs — what the result means: passed | failed = the site differs from the expectation, reason value | wording | missing | other | blocked = a setup step stopped the run, blockedBy | broken = the script could not check, reason structure | execution; with the failing stepId/step, its target and up to 3 similar candidates), steps[], failures[], expects[] (condition/expected/actual/passed), consoleErrors[], networkFailures[], metrics[], artifacts[] (paths relative to runDir, for get_screenshot/get_artifact), reportPath.',
       inputShape: { runId: runIdSchema },
       annotations: { readOnlyHint: true },
       async run(a) {
         const live = sessions.find(a.runId);
         const rec = findRecord(live?.runId ?? a.runId);
-        return [text(runDetail(rec, live?.steps.map((e) => e.result)))];
+        const { runId, shortId, kind, name, status, ...rest } = runDetail(rec, live?.steps.map((e) => e.result));
+        const verdict = live || rec.status === 'running' ? undefined : await runVerdict(rec.dir);
+        return [text({ runId, shortId, kind, name, status, ...(verdict ? { verdict } : {}), ...rest })];
       },
     }),
   );

@@ -7,7 +7,7 @@ export { loadConfig, SecretGuard, SENSITIVE_ENV_KEY, type ServerConfig, type Ste
 export { createEutaServer, SERVER_NAME, type EutaServer } from './server.js';
 export { EventForwarder, type ForwardBatch } from './forwarder.js';
 export { SessionManager } from './sessions.js';
-export { overview, runDetail, type RunOverview, type RunDetail } from './summary.js';
+export { overview, runDetail, verdictSummary, type RunOverview, type RunDetail, type VerdictSummary } from './summary.js';
 export {
   createEutaToolHandlers,
   SECRETS_NOTE,

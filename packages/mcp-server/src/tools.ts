@@ -23,6 +23,7 @@ import {
   validateScript,
   type EventBus,
   type RunRecord,
+  type RunVerdict,
   type ScriptInputs,
   type Session,
   type StepResult,
@@ -95,6 +96,11 @@ export interface EutaToolsOptions {
   writeRoot?: string;
   /** Default session name (session_open without name). */
   sessionName?: string;
+  /**
+   * Judge a finished run with the caller's context for get_run (the desktop app: shared setup steps, TC precondition
+   * scripts, earlier runs — and it keeps verdict.json). Default: judgeRun without that context.
+   */
+  judge?(runDir: string): Promise<RunVerdict | undefined>;
 }
 
 export interface EutaTools {
@@ -207,13 +213,14 @@ export function createEutaToolHandlers(config: ServerConfig, opts: EutaToolsOpti
   };
 
   /**
-   * Verdict of a finished run (ADR-051): verdict.json when the caller (the desktop app) already judged it with
-   * its project context, else judged here without that context. Never written; any failure leaves it out.
+   * Verdict of a finished run (ADR-051): verdict.json when the caller (the desktop app) already judged it, else the
+   * caller's judge (project context), else judgeRun here without context (not written). Any failure leaves it out.
    */
   const runVerdict = async (runDir: string): Promise<VerdictSummary | undefined> => {
     try {
       const env = Object.fromEntries(Object.entries(config.env).filter((e): e is [string, string] => typeof e[1] === 'string'));
-      return verdictSummary(readVerdict(runDir) ?? (await judgeRun(runDir, { env })));
+      const v = readVerdict(runDir) ?? (opts.judge ? await opts.judge(runDir).catch(() => undefined) : undefined) ?? (await judgeRun(runDir, { env }));
+      return verdictSummary(v);
     } catch {
       return undefined;
     }

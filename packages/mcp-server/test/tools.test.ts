@@ -141,6 +141,16 @@ describe('euta tool handlers (transport-neutral)', () => {
     expect(badRun.verdict?.candidates?.length).toBeLessThanOrEqual(3);
     expect(badRun.verdict?.judgedAt).toBeUndefined();
 
+    // The caller's judge (the app: project context) comes before the context-free judgeRun.
+    const seen: string[] = [];
+    const withJudge = createEutaToolHandlers(config(join(root, 'verdict-runs')), {
+      workDir: work,
+      judge: async (dir) => (seen.push(dir), { verdict: 'blocked', stepId: '2', blockedBy: { stepId: '2', name: '공통 준비', key: 'k' }, judgedAt: 'x' }),
+    });
+    const ctxRun = json<Got>(await withJudge.tools.find((x) => x.name === 'get_run')!.handler({ runId: bad.runId }));
+    expect(ctxRun.verdict).toEqual({ verdict: 'blocked', stepId: '2', blockedBy: { stepId: '2', name: '공통 준비' } });
+    expect(seen).toEqual([bad.runDir]);
+
     // A verdict the app already judged with its project context wins (here: the step is a shared setup step).
     writeVerdict(bad.runDir, { verdict: 'blocked', stepId: '2', blockedBy: { stepId: '2', name: '준비', key: '[]' }, judgedAt: new Date().toISOString() });
     const appRun = json<Got & { verdict: { blockedBy?: unknown } }>(await tool('get_run').handler({ runId: bad.runId }));

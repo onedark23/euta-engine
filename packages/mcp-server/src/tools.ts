@@ -35,7 +35,7 @@ import { osInputOption } from './os-input.js';
 import { listArtifacts, overview, runDetail, shortIdOf, verdictSummary, type VerdictSummary } from './summary.js';
 
 const TEXT_EXT = new Set(['.txt', '.csv', '.tsv', '.json', '.jsonl', '.log', '.md', '.xml', '.yaml', '.yml', '.html', '.htm', '.har']);
-const IMAGE_EXT: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' };
+const IMAGE_EXT: Record<string, string> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
 const DEFAULT_MAX_BYTES = 64_000;
 /** check_script_targets: max target results returned. */
 const MAX_TARGET_RESULTS = 150;
@@ -410,7 +410,7 @@ export function createEutaToolHandlers(config: ServerConfig, opts: EutaToolsOpti
     define({
       name: 'get_screenshot',
       title: 'Get a screenshot',
-      description: 'Return a screenshot image from a run: by stepId (the step screenshot) or by file (e.g. "screenshots/measure-8.png", "diffs/x.png"). Secret-filled fields are masked in the pixels.',
+      description: 'Return a screenshot image from a run: by stepId (the step screenshot) or by file (e.g. "screenshots/measure-8.webp", "diffs/x.png"). Secret-filled fields are masked in the pixels.',
       inputShape: {
         runId: runIdSchema,
         stepId: z.string().optional().describe('Hierarchical step id, e.g. "3" or "10.1".'),
@@ -626,7 +626,7 @@ export function createEutaToolHandlers(config: ServerConfig, opts: EutaToolsOpti
             trace: z.union([z.boolean(), z.literal('on-failure')]).optional(),
             dom: z.union([z.boolean(), z.literal('on-failure')]).optional().describe('Per-step DOM snapshots for get_page_map / check_script_targets (default true).'),
             har: z.boolean().optional(),
-            screenshots: z.enum(['each-step', 'on-failure', 'none']).optional(),
+            screenshots: z.enum(['each-step', 'on-failure', 'failed-run', 'none']).optional(),
           })
           .optional()
           .describe('Evidence recording (default: all on, screenshot each step).'),

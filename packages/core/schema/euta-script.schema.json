@@ -163,6 +163,7 @@
           "enum": [
             "each-step",
             "on-failure",
+            "failed-run",
             "none"
           ]
         }

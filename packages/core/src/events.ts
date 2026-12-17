@@ -122,6 +122,15 @@ export class EventBus implements AsyncIterable<EutaEvent> {
   }
 
   /** All events emitted so far. */
+  /** Remove already emitted events from the history (evidence discarded at the end of a run, ADR-056). */
+  drop(pred: (e: EutaEvent) => boolean): number {
+    const before = this.history.length;
+    const keep = this.history.filter((e) => !pred(e));
+    this.history.length = 0;
+    this.history.push(...keep);
+    return before - keep.length;
+  }
+
   events(): readonly EutaEvent[] {
     return this.history;
   }

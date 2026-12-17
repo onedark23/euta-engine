@@ -36,7 +36,7 @@ const HELP = `euta ${EUTA_VERSION} — end-user test automation
 Usage:
   euta run <script.yaml> [--var k=v]... [--secrets <file>] [--runs-dir <dir>]
                          [--headed] [--browser chromium|firefox|webkit] [--device <preset>] [--baseline-dir <dir>] [--quiet]
-                         [--cloud] [--restrict-secrets] [--allowed-domains a.com,b.com]
+                         [--cloud] [--restrict-secrets] [--allowed-domains a.com,b.com] [--record-network | --no-record-network]
   euta validate <script.yaml> [--var k=v]... [--secrets <file>]
   euta runs list [--runs-dir <dir>] [--limit n] [--status s] [--json]
   euta runs show <run-id> [--runs-dir <dir>] [--json]
@@ -49,8 +49,10 @@ Usage:
 OS input: steps with "input: os" (headed only) use the optional @euta/input-os adapter when installed;
   EUTA_OS_INPUT=0 disables it. macOS needs Accessibility permission for the terminal/app running euta.
 Secrets: \${secrets.NAME} is read from --secrets (JSON or .env, keep it outside the repo), then from env NAME.
-Cloud rules (--cloud): input: os and \${secrets.*} outside fill/type values are validation errors; video/trace
-  default to on-failure; secret fill/type steps run only on --allowed-domains hosts (or subdomains; none if omitted).
+Recording: video, DOM snapshots and step screenshots (.webp) by default; network log (HAR) + trace only with
+  --record-network (overrides the script's record.har/trace; --no-record-network forces them off).
+Cloud rules (--cloud): input: os and \${secrets.*} outside fill/type values are validation errors; no video, no
+  HAR/trace, DOM snapshots and step screenshots kept only for runs that did not pass (script video/dom/screenshots win); secret fill/type steps run only on --allowed-domains hosts (or subdomains; none if omitted).
   --allowed-domains alone turns on just the domain gate. --restrict-secrets turns on just the \${secrets.*} placement rule
   (local runs: combine with --allowed-domains; no input: os rejection, no record defaults).
 Device (--device): Playwright device preset name (e.g. "iPhone 13"), overrides the script's browser.device.
@@ -101,6 +103,8 @@ async function cmdRun(args: string[]): Promise<number> {
       cloud: { type: 'boolean' },
       'restrict-secrets': { type: 'boolean' },
       'allowed-domains': { type: 'string', multiple: true },
+      'record-network': { type: 'boolean' },
+      'no-record-network': { type: 'boolean' },
     },
   });
   const script = positionals[0];
@@ -122,6 +126,7 @@ async function cmdRun(args: string[]): Promise<number> {
       ...(values.cloud ? { cloud: true } : {}),
       ...(values['restrict-secrets'] ? { restrictSecrets: true } : {}),
       ...(allowedDomains ? { allowedDomains } : {}),
+      ...(values['record-network'] ? { recordNetwork: true } : values['no-record-network'] ? { recordNetwork: false } : {}),
       ...osInputOption(),
     },
   );

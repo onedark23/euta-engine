@@ -1,6 +1,7 @@
 import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { extname, isAbsolute, join, relative, resolve } from 'node:path';
 import type { BrowserContext, Locator, Page } from 'playwright';
+import type { ScreenshotMode } from '../dsl/types.js';
 import type { ActionName, BranchArgs, BranchWhen, ExpectArgs, ExpectDownloadArgs, ManualArgs, MeasureKind, SettleMode, StateKey, Step, StepCommon, TargetSpec, WaitArgs } from '../dsl/types.js';
 import { hostAllowed } from '../dsl/cloud.js';
 import { parseDuration, parseSize } from '../dsl/units.js';
@@ -24,6 +25,7 @@ import {
 } from './downloads.js';
 import { ExpectationFailure, worstStatus, type ExpectResult, type ManualCheck, type MetricEntry, type StepResult } from './types.js';
 import { slugify } from '../storage/run-dir.js';
+import { saveScreenshot } from '../storage/screenshot.js';
 import { matchPattern } from './pattern.js';
 import type { DomPhase, DomRecorder } from './dom.js';
 
@@ -64,7 +66,7 @@ export interface ExecState {
   /** Visual baselines live here (outside runs/). */
   baselineDir: string;
   defaults: { timeout?: number | string; input?: 'browser' | 'os'; settle?: SettleMode };
-  screenshots: 'each-step' | 'on-failure' | 'none';
+  screenshots: ScreenshotMode;
   network: NetworkTracker;
   console: ConsoleTracker;
   downloads: DownloadTracker;
@@ -284,7 +286,7 @@ export class StepExecutor {
       const wantShot =
         common.screenshot === true ||
         (common.screenshot !== false &&
-          (this.s.screenshots === 'each-step' || (this.s.screenshots === 'on-failure' && result.status !== 'passed' && !result.manual)));
+          (this.s.screenshots === 'each-step' || this.s.screenshots === 'failed-run' || (this.s.screenshots === 'on-failure' && result.status !== 'passed' && !result.manual)));
       if (wantShot) {
         try {
           result.screenshot = await this.screenshot(`${String(index).padStart(3, '0')}-${stepId.replace(/\./g, '_')}-${action}`, common.mask, stepId);
@@ -388,14 +390,15 @@ export class StepExecutor {
 
   /** Save a page screenshot under screenshots/, masking step masks + secret fields. */
   async screenshot(base: string, mask: TargetSpec[] | undefined, stepId?: string, fullPage = false): Promise<string> {
-    const rel = `screenshots/${base}.png`;
-    await this.s.page.screenshot({
-      path: join(this.s.runDir, rel),
+    const png = await this.s.page.screenshot({
       fullPage,
       mask: this.masks(mask),
       animations: 'disabled',
       caret: 'hide',
     });
+    const rel = await saveScreenshot(this.s.runDir, `screenshots/${base}`, png, (m) =>
+      this.s.bus.emit('log', { phase: 'save', level: 'warn', message: m, ...(stepId ? { stepId } : {}) }),
+    );
     this.s.bus.emit('artifact.saved', { kind: 'screenshot', path: rel, ...(stepId ? { stepId } : {}) });
     return rel;
   }

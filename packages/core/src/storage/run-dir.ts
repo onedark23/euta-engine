@@ -91,6 +91,13 @@ export class RunDirWriter {
     this.unsubscribe?.();
   }
 
+  /** Rewrite steps.jsonl and run.log from the given events (after events were dropped from the history). */
+  rewrite(events: readonly EutaEvent[]): void {
+    writeFileSync(join(this.dir, RUN_FILES.events), events.map((e) => `${JSON.stringify(e)}\n`).join(''));
+    const lines = events.map(formatLogLine).filter((l): l is string => !!l);
+    writeFileSync(join(this.dir, RUN_FILES.log), lines.map((l) => `${l}\n`).join(''));
+  }
+
   private write(e: EutaEvent): void {
     appendFileSync(join(this.dir, RUN_FILES.events), `${JSON.stringify(e)}\n`);
     const line = formatLogLine(e);

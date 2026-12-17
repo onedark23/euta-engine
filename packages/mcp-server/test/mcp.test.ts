@@ -70,8 +70,10 @@ function expectNoSecrets(texts: string[]): void {
   expect(hits).toEqual([]);
 }
 
-function isPng(b64: string | undefined): boolean {
-  return !!b64 && Buffer.from(b64, 'base64').subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+/** Step screenshots are WebP (ADR-056): RIFF....WEBP. */
+function isWebp(b64: string | undefined): boolean {
+  const b = b64 ? Buffer.from(b64, 'base64') : Buffer.alloc(0);
+  return b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP';
 }
 
 describe('euta MCP server over stdio', () => {
@@ -159,14 +161,16 @@ describe('euta MCP server over stdio', () => {
     expect(detail.expects.length).toBeGreaterThan(5);
     expect(detail.expects.every((e) => e.passed)).toBe(true);
     const files = detail.artifacts.map((a) => a.path);
-    expect(files).toEqual(expect.arrayContaining(['run.json', 'report.html', 'trace.zip', 'network.har']));
+    expect(files).toEqual(expect.arrayContaining(['run.json', 'report.html']));
+    expect(files.filter((f) => f === 'trace.zip' || f === 'network.har')).toEqual([]); // opt-in only (ADR-056)
     const csv = files.find((f) => f.startsWith('artifacts/') && f.endsWith('.csv'))!;
     const pdf = files.find((f) => f.startsWith('artifacts/') && f.endsWith('.pdf'))!;
 
     const shot = await mcp.call('get_screenshot', { runId: run.runId, stepId: '1' });
     expect(shot.isError).toBeFalsy();
     expect(shot.content[1]?.type).toBe('image');
-    expect(isPng(shot.content[1]?.data)).toBe(true);
+    expect(isWebp(shot.content[1]?.data)).toBe(true);
+    expect((shot.content[1] as { mimeType?: string }).mimeType).toBe('image/webp');
 
     const csvText = await mcp.call('get_artifact', { runId: run.shortId, file: csv });
     expect(csvText.content[1]?.text?.trim().split('\n').length).toBe(6);
@@ -219,13 +223,13 @@ describe('euta MCP server over stdio', () => {
 
       const failed = await step({ expect: { title: '없는 제목' }, timeout: '300ms' });
       expect(JSON.parse(failed.content[0]!.text!).status).toBe('failed');
-      expect(failed.content.some((c) => c.type === 'image' && isPng(c.data))).toBe(true); // on-failure image
+      expect(failed.content.some((c) => c.type === 'image' && isWebp(c.data))).toBe(true); // on-failure image
 
       const asserted = await step({ expect: { url: '/dashboard' } }, { image: 'always' });
       expect(asserted.content[1]?.type).toBe('image');
 
       const shot = await mcp.call('session_screenshot', { sessionId: sid, name: 'dash' });
-      expect(isPng(shot.content[1]?.data)).toBe(true);
+      expect(isWebp(shot.content[1]?.data)).toBe(true);
       const snap2 = await mcp.call('session_snapshot', { sessionId: sid });
       expect(snap2.content[0]?.text).toMatch(/dashboard/);
       expect(snap2.content[0]?.text).toContain('환영합니다, ***'); // the page shows the email; masked
@@ -235,7 +239,7 @@ describe('euta MCP server over stdio', () => {
       expect(live.verdict).toBeUndefined(); // judged only once the run has finished
       expect(live.summary.total).toBe(6);
       const liveShot = await mcp.call('get_screenshot', { runId: sid, stepId: '4' });
-      expect(isPng(liveShot.content[1]?.data)).toBe(true);
+      expect(isWebp(liveShot.content[1]?.data)).toBe(true);
 
       const exp = await mcp.call('session_export', { sessionId: sid, name: 'explored login', savePath: exportPath });
       const meta = JSON.parse(exp.content[0]!.text!) as { steps: number; issues: unknown[]; savedTo: string };

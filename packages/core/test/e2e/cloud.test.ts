@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { startFixtureServer, type FixtureServer } from '../fixture-site/server.js';
 import { openSession, runScript, ScriptValidationError, type BaseRunOptions, type RunResult } from '../../src/index.js';
@@ -74,17 +74,46 @@ describe('E2E: cloud supplements', () => {
     expect(files(failed).events).toMatch(/"kind":"video","path":"video\/video.webm"/);
   });
 
-  it('cloud: video/trace default to on-failure, script values win', async () => {
-    const def = await run(`${header()}  - goto: /widgets\n`, { cloud: true });
+  it('cloud: no video/trace/HAR, screenshots and DOM only for runs that did not pass (ADR-056)', async () => {
+    const def = await run(`${header('record: { trace: true, har: true }\n')}  - goto: /widgets\n  - expect: { url: /widgets }\n`, { cloud: true });
     expect(def.status).toBe('passed');
-    expect(JSON.parse(files(def).runJson).record).toMatchObject({ video: 'on-failure', trace: 'on-failure', har: true });
-    expect(existsSync(join(def.runDir, 'video', 'video.webm'))).toBe(false);
-    expect(existsSync(join(def.runDir, 'trace.zip'))).toBe(false);
-    expect(existsSync(join(def.runDir, 'network.har'))).toBe(true);
+    const d = files(def);
+    expect(JSON.parse(d.runJson).record).toMatchObject({ video: false, trace: false, har: false, dom: 'on-failure', screenshots: 'failed-run' });
+    for (const f of ['video/video.webm', 'trace.zip', 'network.har', 'dom']) expect(existsSync(join(def.runDir, f)), f).toBe(false);
+    expect(readdirSync(join(def.runDir, 'screenshots'))).toEqual([]);
+    for (const text of [d.runJson, d.report, d.events, readFileSync(join(def.runDir, 'run.log'), 'utf8')]) expect(text).not.toMatch(/screenshots\//);
+    expect(d.events).toMatch(/step screenshots discarded \(record.screenshots: failed-run, run passed\)/);
+    expect(def.steps.every((s) => s.screenshot === undefined)).toBe(true);
+
+    const failed = await run(`${header()}  - goto: /widgets\n  - expect: { title: 없는 제목 }\n    timeout: 300ms\n`, { cloud: true });
+    expect(failed.status).toBe('failed');
+    expect(failed.steps.map((s) => s.screenshot)).toEqual([expect.stringMatching(/^screenshots\/.*\.webp$/), expect.stringMatching(/^screenshots\/.*\.webp$/)]);
+    for (const s of failed.steps) expect(existsSync(join(failed.runDir, s.screenshot!))).toBe(true);
+    expect(existsSync(join(failed.runDir, 'video', 'video.webm'))).toBe(false);
+    expect(existsSync(join(failed.runDir, 'dom', 'index.json'))).toBe(true);
 
     const explicit = await run(`${header('record: { video: true }\n')}  - goto: /widgets\n`, { cloud: true });
     expect(existsSync(join(explicit.runDir, 'video', 'video.webm'))).toBe(true);
     expect(existsSync(join(explicit.runDir, 'trace.zip'))).toBe(false);
+  });
+
+  it('recordNetwork: HAR/trace off by default, the run option overrides the script (ADR-056)', async () => {
+    const def = await run(`${header()}  - goto: /widgets\n`);
+    expect(JSON.parse(files(def).runJson).record).toMatchObject({ video: true, trace: false, har: false, dom: true, screenshots: 'each-step' });
+    expect(existsSync(join(def.runDir, 'network.har'))).toBe(false);
+    expect(existsSync(join(def.runDir, 'trace.zip'))).toBe(false);
+    expect(existsSync(join(def.runDir, 'video', 'video.webm'))).toBe(true);
+
+    const on = await run(`${header('record: { har: false, trace: false }\n')}  - goto: /widgets\n`, { recordNetwork: true });
+    expect(existsSync(join(on.runDir, 'network.har'))).toBe(true);
+    expect(existsSync(join(on.runDir, 'trace.zip'))).toBe(true);
+
+    const off = await run(`${header('record: { har: true, trace: true }\n')}  - goto: /widgets\n`, { recordNetwork: false });
+    expect(existsSync(join(off.runDir, 'network.har'))).toBe(false);
+    expect(existsSync(join(off.runDir, 'trace.zip'))).toBe(false);
+
+    const script = await run(`${header('record: { trace: true }\n')}  - goto: /widgets\n`);
+    expect(existsSync(join(script.runDir, 'trace.zip'))).toBe(true); // no run option: the script value applies
   });
 
   it('cloud: rejects ${secrets.*} outside fill/type values and input: os before launching', async () => {
@@ -119,8 +148,8 @@ describe('E2E: cloud supplements', () => {
     // record defaults stay the local ones; fill values are fine and allowedDomains gates the host
     const ok = await run(`${header('record: { har: false }\n')}${LOGIN}`, { restrictSecrets: true, allowedDomains: ['127.0.0.1'], secrets: SECRETS });
     expect(ok.status).toBe('passed');
-    expect(JSON.parse(files(ok).runJson).record).toMatchObject({ video: true, trace: true });
-    expect(existsSync(join(ok.runDir, 'trace.zip'))).toBe(true);
+    expect(JSON.parse(files(ok).runJson).record).toMatchObject({ video: true, trace: false });
+    expect(existsSync(join(ok.runDir, 'trace.zip'))).toBe(false);
     const blocked = await run(`${header()}${LOGIN}`, { restrictSecrets: true, allowedDomains: ['example.com'], secrets: SECRETS });
     expect(blocked.steps[1]).toMatchObject({ status: 'error', error: expect.stringMatching(/secret input blocked: page host "127\.0\.0\.1"/) });
     expect(grepSecrets([leak.runDir, ok.runDir, blocked.runDir])).toEqual([]);

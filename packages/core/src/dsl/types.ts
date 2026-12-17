@@ -7,7 +7,8 @@ import type { Duration, Size } from './units.js';
 export type BrowserEngine = 'chromium' | 'firefox' | 'webkit';
 export type InputMode = 'browser' | 'os';
 export type SettleMode = 'network-idle' | 'dom-stable' | 'none';
-export type ScreenshotMode = 'each-step' | 'on-failure' | 'none';
+/** `failed-run`: like each-step during the run, step screenshots deleted when the run passed (ADR-056). */
+export type ScreenshotMode = 'each-step' | 'on-failure' | 'failed-run' | 'none';
 
 export interface TargetObject {
   role?: string;

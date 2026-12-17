@@ -19,6 +19,7 @@ describe('E2E: login → dashboard → CSV/PDF download (examples/login-download
       runsDir,
       env: { BASE_URL: site.url },
       secrets: SECRETS,
+      recordNetwork: true, // HAR + trace are opt-in (ADR-056); this run checks their masking
     });
     handle.events.onAny((e) => live.push(e));
     const iterating = (async () => {
@@ -53,7 +54,9 @@ describe('E2E: login → dashboard → CSV/PDF download (examples/login-download
     for (const f of ['run.json', 'steps.jsonl', 'run.log', 'metrics.json', 'network.har', 'console.jsonl', 'trace.zip', 'report.html']) {
       expect(existsSync(join(dir, f)), f).toBe(true);
     }
-    expect(readdirSync(join(dir, 'screenshots')).length).toBeGreaterThanOrEqual(14);
+    const shots = readdirSync(join(dir, 'screenshots'));
+    expect(shots.length).toBeGreaterThanOrEqual(14);
+    expect(shots.filter((f) => !f.endsWith('.webp'))).toEqual([]); // step screenshots are WebP (ADR-056)
     expect(statSync(join(dir, 'video', 'video.webm')).size).toBeGreaterThan(1000);
     expect(readdirSync(join(dir, 'artifacts')).sort()).toEqual(['monthly-report.pdf', 'report.csv']);
     expect(readdirSync(dir).filter((f) => f.startsWith('.'))).toEqual([]); // raw HAR/trace removed

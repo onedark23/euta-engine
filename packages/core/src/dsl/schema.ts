@@ -372,7 +372,7 @@ export const recordSchema = z.strictObject({
   dom: recordToggle.describe('Per-step DOM snapshots for selector check / page map: true (default) | false | on-failure'),
   har: z.boolean().optional(),
   console: z.boolean().optional(),
-  screenshots: z.enum(['each-step', 'on-failure', 'none']).optional(),
+  screenshots: z.enum(['each-step', 'on-failure', 'failed-run', 'none']).optional(),
 });
 
 const headerShape = {

@@ -11,7 +11,7 @@ target: { baseUrl: \${env.BASE_URL} }
 browser: { engine: chromium, viewport: { width: 1280, height: 800 }, device: iPhone 15, hasTouch: false, locale: ko-KR }
 vars: { reportName: Monthly Report }
 defaults: { timeout: 10s, input: browser, settle: network-idle }   # settle: network-idle | dom-stable | none
-record: { video: true, trace: true, dom: true, har: true, console: true, screenshots: each-step }  # video/trace/dom: true | false | on-failure; screenshots: each-step | on-failure | none
+record: { video: true, trace: false, dom: true, har: false, console: true, screenshots: each-step }  # defaults; video/trace/dom: true | false | on-failure; screenshots: each-step | on-failure | failed-run | none (step screenshots are .webp; a run's recordNetwork option overrides har/trace)
 steps:
   - goto: /login
   - fill: { target: { label: Email }, value: "\${secrets.USER_EMAIL}" }

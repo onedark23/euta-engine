@@ -57,6 +57,11 @@ export interface BaseRunOptions extends ScriptInputs {
   restrictSecrets?: boolean;
   /** Secret fill/type steps run only when the page host is one of these domains or a subdomain. Implied `[]` with `cloud`. */
   allowedDomains?: string[];
+  /**
+   * Network log (HAR) + trace for this run (ADR-056). When given it overrides the script's `record.har`/`trace`;
+   * when omitted the script value applies (default off). `cloud` implies `false`.
+   */
+  recordNetwork?: boolean;
 }
 
 export interface SessionOptions extends BaseRunOptions {
@@ -92,9 +97,18 @@ export interface ExecutedStep {
   result: StepResult;
 }
 
-const DEFAULT_RECORD: Required<RecordConfig> = { video: true, trace: true, dom: true, har: true, console: true, screenshots: 'each-step' };
-/** Cloud runs keep video/trace/DOM snapshots only for runs that did not pass (unless the script says otherwise). */
-const CLOUD_RECORD: RecordConfig = { video: 'on-failure', trace: 'on-failure', dom: 'on-failure' };
+/** Local default (ADR-056): video, DOM and screenshots always; trace/HAR only with the recordNetwork run option. */
+const DEFAULT_RECORD: Required<RecordConfig> = { video: true, trace: false, dom: true, har: false, console: true, screenshots: 'each-step' };
+/** Cloud runs: no video; DOM snapshots and step screenshots kept only for runs that did not pass (script values win). */
+const CLOUD_RECORD: RecordConfig = { video: false, dom: 'on-failure', screenshots: 'failed-run' };
+/** Video is recorded at most this wide (viewport scaled, even sizes) to keep files small (ADR-056). */
+const VIDEO_MAX_WIDTH = 720;
+
+export function videoSize(viewport: { width: number; height: number }): { width: number; height: number } {
+  if (viewport.width <= VIDEO_MAX_WIDTH) return viewport;
+  const even = (n: number): number => Math.max(2, Math.round(n / 2) * 2);
+  return { width: VIDEO_MAX_WIDTH, height: even((viewport.height * VIDEO_MAX_WIDTH) / viewport.width) };
+}
 
 /** Cloud / secret-rule issues of one session step, with paths rooted at `step` (like prepareStep). */
 function cloudStepIssues(raw: unknown, resolved: unknown, osInput: boolean): ValidationIssue[] {
@@ -275,11 +289,17 @@ export class Session {
     this.config = {
       ...(c.baseUrl ? { baseUrl: c.baseUrl } : {}),
       browser,
-      record: { ...DEFAULT_RECORD, ...(this.run.opts.cloud ? CLOUD_RECORD : {}), ...c.record },
+      record: this.recordConfig(c.record),
       defaults: c.defaults,
       ...(c.rawScript ? { rawScript: c.rawScript } : {}),
       osInput: c.osInput ?? false,
     };
+  }
+
+  private recordConfig(script: RecordConfig): Required<RecordConfig> {
+    const { cloud, recordNetwork } = this.run.opts;
+    const net = recordNetwork ?? (cloud ? false : undefined);
+    return { ...DEFAULT_RECORD, ...(cloud ? CLOUD_RECORD : {}), ...script, ...(net !== undefined ? { har: net, trace: net } : {}) };
   }
 
   /** Reason OS input cannot run with this browser config, if any (checked before launch). */
@@ -407,7 +427,7 @@ export class Session {
       hasTouch,
       acceptDownloads: true,
       ...(cfg.locale ? { locale: cfg.locale } : {}),
-      ...(record.video ? { recordVideo: { dir: join(this.run.runDir, 'video'), size: viewport } } : {}),
+      ...(record.video ? { recordVideo: { dir: join(this.run.runDir, 'video'), size: videoSize(viewport) } } : {}),
       ...(record.har ? { recordHar: { path: this.rawHarPath, content: 'embed' as const, mode: 'full' as const } } : {}),
     };
     this.context = await this.browser.newContext(contextOptions);
@@ -609,6 +629,10 @@ export class Session {
           if (this.state.dom.count) this.log('save', 'info', 'DOM snapshots discarded (record.dom: on-failure, run passed)');
         } else this.state.dom.writeIndex();
       }
+      if (record.screenshots === 'failed-run' && status === 'passed') {
+        const n = this.discardStepScreenshots(steps);
+        if (n) this.log('save', 'info', 'step screenshots discarded (record.screenshots: failed-run, run passed)');
+      }
       if (record.har && existsSync(this.rawHarPath)) {
         try {
           writeFileSync(join(runDir, RUN_FILES.har), sanitizeHar(readFileSync(this.rawHarPath, 'utf8'), redactor));
@@ -678,6 +702,30 @@ export class Session {
     writer.detach();
     bus.close();
     return result;
+  }
+
+  /**
+   * `failed-run` of a passed run: delete the step / measure screenshots (visual comparison files stay) and
+   * every reference to them — step results, artifact.saved events, steps.jsonl, run.log. Returns the count.
+   */
+  private discardStepScreenshots(steps: StepResult[]): number {
+    const { bus, runDir, writer } = this.run;
+    const gone = new Set<string>();
+    for (const e of bus.events()) {
+      if (e.type === 'artifact.saved' && e.kind === 'screenshot' && !basename(e.path).startsWith('visual-')) gone.add(e.path);
+    }
+    if (!gone.size) return 0;
+    for (const p of gone) rmSync(join(runDir, p), { force: true });
+    const strip = (list: StepResult[]): void => {
+      for (const s of list) {
+        if (s.screenshot && gone.has(s.screenshot)) delete s.screenshot;
+        if (s.children) strip(s.children);
+      }
+    };
+    strip(steps);
+    bus.drop((e) => e.type === 'artifact.saved' && gone.has(e.path));
+    writer.rewrite(bus.events());
+    return gone.size;
   }
 
   private indexRun(status: string, result?: RunResult): void {

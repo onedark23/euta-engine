@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PNG } from 'pngjs';
+import sharp from 'sharp';
 import { startFixtureServer, type FixtureServer } from '../fixture-site/server.js';
 import { openSession, prepareScript, runScript, ScriptValidationError, RunIndex } from '../../src/index.js';
 import { SECRETS, grepSecrets, tmp } from './helpers.js';
@@ -35,9 +35,12 @@ describe('E2E: Session API (single steps, snapshot, YAML export round-trip)', ()
     // Secret-filled field is masked (Playwright mask color #FF00FF) in session screenshots.
     const shot = await session.screenshot({ name: 'filled' });
     const box = (await session.page.getByLabel('이메일').boundingBox())!;
-    const img = PNG.sync.read(readFileSync(shot.path));
-    const i = (Math.round(box.y + box.height / 2) * img.width + Math.round(box.x + box.width / 2)) * 4;
-    expect([img.data[i], img.data[i + 1], img.data[i + 2]]).toEqual([255, 0, 255]);
+    expect(shot.path).toMatch(/\.webp$/); // ADR-056
+    const { data, info } = await sharp(shot.path).raw().toBuffer({ resolveWithObject: true });
+    const i = (Math.round(box.y + box.height / 2) * info.width + Math.round(box.x + box.width / 2)) * info.channels;
+    // lossy WebP: the mask color #FF00FF comes back within a few levels
+    const px = [data[i]!, data[i + 1]!, data[i + 2]!];
+    [255, 0, 255].forEach((c, k) => expect(Math.abs(px[k]! - c)).toBeLessThanOrEqual(16));
 
     await session.step({ click: { target: { role: 'button', name: '로그인' } } });
     const bad = await session.step({ expect: { title: '없는 제목' }, timeout: '300ms' });

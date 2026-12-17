@@ -705,11 +705,13 @@ export class Session {
   }
 
   /**
-   * `failed-run` of a passed run: delete the step / measure screenshots (visual comparison files stay) and
-   * every reference to them — step results, artifact.saved events, steps.jsonl, run.log. Returns the count.
+   * `failed-run` of a passed run: delete the step / measure screenshots (visual comparison files stay) and the
+   * references in step results (run.json) and the event history (report.html). steps.jsonl / run.log stay
+   * append-only — the cloud runner tails steps.jsonl by offset — so their artifact.saved lines remain, followed
+   * by the "discarded" log line. Returns the count.
    */
   private discardStepScreenshots(steps: StepResult[]): number {
-    const { bus, runDir, writer } = this.run;
+    const { bus, runDir } = this.run;
     const gone = new Set<string>();
     for (const e of bus.events()) {
       if (e.type === 'artifact.saved' && e.kind === 'screenshot' && !basename(e.path).startsWith('visual-')) gone.add(e.path);
@@ -724,7 +726,6 @@ export class Session {
     };
     strip(steps);
     bus.drop((e) => e.type === 'artifact.saved' && gone.has(e.path));
-    writer.rewrite(bus.events());
     return gone.size;
   }
 

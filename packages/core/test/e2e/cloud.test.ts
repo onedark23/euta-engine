@@ -81,7 +81,9 @@ describe('E2E: cloud supplements', () => {
     expect(JSON.parse(d.runJson).record).toMatchObject({ video: false, trace: false, har: false, dom: 'on-failure', screenshots: 'failed-run' });
     for (const f of ['video/video.webm', 'trace.zip', 'network.har', 'dom']) expect(existsSync(join(def.runDir, f)), f).toBe(false);
     expect(readdirSync(join(def.runDir, 'screenshots'))).toEqual([]);
-    for (const text of [d.runJson, d.report, d.events, readFileSync(join(def.runDir, 'run.log'), 'utf8')]) expect(text).not.toMatch(/screenshots\//);
+    for (const text of [d.runJson, d.report]) expect(text).not.toMatch(/screenshots\//);
+    // steps.jsonl stays append-only (the cloud runner tails it): the saved lines remain, then the discard line
+    expect(d.events.indexOf('step screenshots discarded')).toBeGreaterThan(d.events.lastIndexOf('"kind":"screenshot"'));
     expect(d.events).toMatch(/step screenshots discarded \(record.screenshots: failed-run, run passed\)/);
     expect(def.steps.every((s) => s.screenshot === undefined)).toBe(true);
 
